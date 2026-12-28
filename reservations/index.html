@@ -301,9 +301,9 @@ table.t{border-collapse:collapse;width:100%;font-size:13px}
     const { baseUrl, token } = acces;
     return (id) => `${baseUrl}/attachments/${id}/download?auth=${token}`;
   }
-  async function envoyerPiece(fichier) {
+  async function envoyerPiece(fichier2) {
     const { baseUrl, token } = await grist.docApi.getAccessToken({ readOnly: false }), corps = new FormData();
-    corps.append("upload", fichier, fichier.name);
+    corps.append("upload", fichier2, fichier2.name);
     const reponse = await fetch(`${baseUrl}/attachments?auth=${token}`, { method: "POST", body: corps });
     if (!reponse.ok) throw new ErreurGrist(`Envoi du fichier refusé (${reponse.status}).`);
     return ["L", ...await reponse.json()];
@@ -366,28 +366,28 @@ table.t{border-collapse:collapse;width:100%;font-size:13px}
     s2.textContent = css;
     document.head.append(s2);
   }
-  function champRecherche(champ, prevenir) {
+  function champRecherche(champ2, prevenir) {
     ajouterStyle(".recherche{position:relative;display:inline-flex}.recherche input{width:100%;padding-right:26px}.recherche input::-webkit-search-cancel-button{display:none}.recherche button{position:absolute;right:7px;top:50%;margin-top:-8px;width:16px;height:16px;border:0;border-radius:50%;background:#98a2b3;color:#fff;font:bold 9px/16px Arial,sans-serif;padding:0;cursor:pointer}");
     const cadre = document.createElement("span"), croix = document.createElement("button");
     cadre.className = "recherche";
     croix.type = "button";
     croix.title = "Effacer la recherche";
     croix.textContent = "✕";
-    champ.replaceWith(cadre);
-    cadre.append(champ, croix);
+    champ2.replaceWith(cadre);
+    cadre.append(champ2, croix);
     const maj = () => {
-      croix.hidden = !champ.value;
-      prevenir(champ.value);
+      croix.hidden = !champ2.value;
+      prevenir(champ2.value);
     };
-    champ.addEventListener("input", maj);
+    champ2.addEventListener("input", maj);
     croix.onclick = () => {
-      champ.value = "";
+      champ2.value = "";
       maj();
-      champ.focus();
+      champ2.focus();
     };
-    croix.hidden = !champ.value;
+    croix.hidden = !champ2.value;
     return { vider() {
-      champ.value = "";
+      champ2.value = "";
       maj();
     } };
   }
@@ -396,7 +396,7 @@ table.t{border-collapse:collapse;width:100%;font-size:13px}
     document.addEventListener("pointerdown", () => {
       appuye = true;
     }, true);
-    for (const type of ["pointerup", "pointercancel", "dragend"]) document.addEventListener(type, () => setTimeout(() => {
+    for (const type2 of ["pointerup", "pointercancel", "dragend"]) document.addEventListener(type2, () => setTimeout(() => {
       appuye = false;
       if (demande) {
         demande = false;
@@ -458,6 +458,295 @@ table.t{border-collapse:collapse;width:100%;font-size:13px}
         c.setSelectionRange(position, position);
       }
     }
+  }
+
+  // src/export/pdf-image.js
+  function pdfImages(images) {
+    const L = 595.28, H = 841.89, morceaux = [], positions = [];
+    let taille = 0;
+    const ecrire = (m) => {
+      const o = typeof m === "string" ? new TextEncoder().encode(m) : m;
+      morceaux.push(o);
+      taille += o.length;
+    };
+    const objet = (n, ...contenu) => {
+      positions[n] = taille;
+      ecrire(`${n} 0 obj
+`);
+      contenu.forEach(ecrire);
+      ecrire("\nendobj\n");
+    };
+    const premier = (i) => 3 + 3 * i;
+    ecrire("%PDF-1.4\n");
+    objet(1, "<</Type/Catalog/Pages 2 0 R>>");
+    objet(2, `<</Type/Pages/Kids[${images.map((_, i) => `${premier(i)} 0 R`).join(" ")}]/Count ${images.length}>>`);
+    images.forEach(({ jpeg, largeur, hauteur }, i) => {
+      const n = premier(i), h = Math.min(H, L * hauteur / largeur), dessin = `q ${L} 0 0 ${h.toFixed(2)} 0 ${(H - h).toFixed(2)} cm /I Do Q`;
+      objet(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${L} ${H}]/Resources<</XObject<</I ${n + 2} 0 R>>>>/Contents ${n + 1} 0 R>>`);
+      objet(n + 1, `<</Length ${dessin.length}>>stream
+${dessin}
+endstream`);
+      objet(n + 2, `<</Type/XObject/Subtype/Image/Width ${largeur}/Height ${hauteur}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpeg.length}>>stream
+`, jpeg, "\nendstream");
+    });
+    const table = taille, nombre = positions.length;
+    ecrire(`xref
+0 ${nombre}
+0000000000 65535 f 
+${positions.slice(1).map((p) => String(p).padStart(10, "0") + " 00000 n \n").join("")}`);
+    ecrire(`trailer<</Size ${nombre}/Root 1 0 R>>
+startxref
+${table}
+%%EOF`);
+    const pdf = new Uint8Array(taille);
+    let position = 0;
+    for (const m of morceaux) {
+      pdf.set(m, position);
+      position += m.length;
+    }
+    return pdf;
+  }
+
+  // src/devis/modele.js
+  var SERVICES = ["Prestation de fabrication", "Libre-service au protolab", "Prestation de BE (discussion, CAO)"];
+  var FORFAIT = "Forfait";
+  var TYPES = [...SERVICES, FORFAIT, "Achats externes"];
+  var SANS_LIVRAISON = [FORFAIT, SERVICES[2]];
+  function decoder(v) {
+    if (!Array.isArray(v)) return v;
+    if (v[0] === "L") return v.slice(1).map(decoder);
+    if (v[0] === "O") return Object.fromEntries(Object.entries(v[1]).map(([k, x2]) => [k, decoder(x2)]));
+    return v[0] === "d" || v[0] === "D" ? v[1] : v;
+  }
+  var liste = (v) => Array.isArray(v) ? v : [];
+  function lireDevis(ligne) {
+    const d = Object.fromEntries(Object.entries(ligne).map(([k, v]) => [k, decoder(v)])), planning = liste(d.Lignes);
+    return {
+      ...d,
+      client: d.Client && !Array.isArray(d.Client) && typeof d.Client === "object" ? d.Client : {},
+      articles: liste(d.Items).map((a, i) => ({ ...a, planning: a.Libre ? null : planning[i] || null, Pieces: a.Pieces || 1, Total: a.Total ?? a.Quantity * a.Price })),
+      planning
+    };
+  }
+  async function chargerDevis(id) {
+    const ligne = (await lireTable("Devis")).find((d) => d.id === id);
+    if (!ligne) throw new ErreurGrist("Ce devis n'existe plus.");
+    return lireDevis(ligne);
+  }
+  var dateDevis = (d) => enSecondes(d.Date) ?? enSecondes(d.Issued);
+  var COORDONNEES = ["devis_expediteur", "devis_payeur", "devis_payeur_adresse", "devis_payeur_siret", "devis_payeur_tva"];
+  var coordonneesManquantes = (reglages) => COORDONNEES.filter((c) => !reglages[c]);
+  function verifierCoordonnees(reglages) {
+    const manque = coordonneesManquantes(reglages);
+    if (manque.length) throw new ErreurGrist(`Coordonnées de l'atelier absentes de la table Reglages : ${manque.join(", ")}.`);
+  }
+
+  // src/devis/page.js
+  var LIGNES_DEVIS = 12;
+  var IMAGE = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/;
+  var qte = (v) => (Number(v) || 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  var prix = (v) => euros(Number(v) || 0);
+  var image = (v, classe, remplacement = "") => IMAGE.test(v || "") ? `<img class="${classe}" src="${v}" alt="">` : remplacement;
+  var logos = (r) => `<div class="top">${image(r.logo_gauche, "logo", "<span></span>")}${image(r.logo_droite, "logo")}</div>`;
+  var boite = (titre, contenu, classe = "") => `<div class="box ${classe}"><h3>${titre}</h3><div class="c">${contenu}</div></div>`;
+  var destinataire = (c, identifiants) => `<b>${echapper(c.Name)}</b>` + [
+    c.Adresse,
+    c.Contact,
+    identifiants && [c.Siret && "SIRET : " + c.Siret, c.TVA && "N° TVA : " + c.TVA].filter(Boolean).join("\n")
+  ].filter(Boolean).map((t) => "\n\n" + echapper(t)).join("");
+  var entete = (reglages, { titre, numero, date, cadre, client }) => `${logos(reglages)}<div class="head">${boite("Expéditeur", echapper(reglages.devis_expediteur), "exp")}
+  <div class="mid"><div class="title">${titre}</div><div class="numdev">${echapper(numero)}</div><div class="dte">du ${date}</div></div>${boite(cadre, client)}</div>`;
+  var champ = (table, id, colonne, texte, aide, vide = "") => `<span class="ed" contenteditable="true" data-table="${table}" data-id="${id}" data-col="${colonne}" data-o="${echapper(texte)}" data-ph="${vide}" title="${aide}">${echapper(texte)}</span>`;
+  var libre = (a, colonne, texte, aide, vide) => champ("Devis_lignes_libres", a.Libre, colonne, texte, aide, vide);
+  var type = (a) => `<span class="ref" data-${a.Libre ? "libre" : "planning"}="${a.Libre || a.planning}" title="${a.Libre ? "Clic pour changer le type ou supprimer la ligne" : "Clic pour changer le type de prestation"}">${echapper(a.Reference) || "—"}</span>`;
+  function calcul(a) {
+    if (a.Libre) return `${libre(a, "Quantite", qte(a.Quantity), "Heures (ou quantité facturée) : clic pour modifier")} × ` + libre(a, "Prix", prix(a.Price), "Tarif : clic pour modifier. Vide : tarif certifié du type choisi");
+    return `${a.planning ? champ("Planning", a.planning, "Duree", qte(a.Quantity), "Clic pour modifier le temps (heures)") : qte(a.Quantity)} h × ${prix(a.Price)}`;
+  }
+  function article(a, rang, modifiable2) {
+    const m = modifiable2 && (a.Libre || a.planning), designation = echapper(a.Designation || (a.Libre ? "" : a.Description));
+    return `<tr><td class="ctr">${rang + 1}</td><td class="ctr">${m ? type(a) : echapper(a.Reference)}</td>
+    <td>${modifiable2 && a.Libre ? libre(a, "Designation", a.Designation || "", "Clic pour écrire la désignation", "désignation…") : designation}${modifiable2 ? `<span class="hh">calcul : ${calcul(a)} (non imprimé)</span>` : ""}</td>
+    <td class="num">${modifiable2 && a.Libre ? libre(a, "Pieces", qte(a.Pieces), "Nombre de pièces : clic pour modifier") : qte(a.Pieces)}</td>
+    <td class="num">${prix(a.Total / a.Pieces)}</td><td class="num">${prix(a.Total)}</td></tr>`;
+  }
+  function complement(nombre, colonnes, modifiable2, minimum) {
+    const vide = (ajout) => `<tr class="vide"><td></td><td class="ctr">${ajout ? `<span class="ref ajout" title="Ajouter une ligne (forfait, achat…)">＋</span>` : ""}</td>${"<td></td>".repeat(colonnes - 2)}</tr>`;
+    const manque = Math.max(0, minimum - nombre);
+    return vide(modifiable2).repeat(manque) + (modifiable2 && !manque ? vide(true).replace("vide", "plus") : "");
+  }
+  function pageDevis(d, reglages, modifiable2 = false) {
+    const payeur = (titre, cle) => `<tr><td>${titre}</td><td><b>${echapper(reglages[cle])}</b></td></tr>`;
+    return `<div class="feuille" data-titre="DEVIS ${echapper(d.Number)}">
+    ${entete(reglages, { titre: "DEVIS", numero: d.Number, date: formaterDate(dateDevis(d)), cadre: "À l'intention de", client: destinataire(d.client, true) })}
+    <table class="items"><colgroup><col style="width:7%"><col style="width:18%"><col><col style="width:9%"><col style="width:12%"><col style="width:13%"></colgroup>
+      <thead><tr><th>Pos.</th><th>Référence</th><th>Désignation</th><th>Qté</th><th>PU HT</th><th>TOTAL HT</th></tr></thead>
+      <tbody>${d.articles.map((a, i) => article(a, i, modifiable2)).join("")}${complement(d.articles.length, 6, modifiable2, LIGNES_DEVIS)}</tbody></table>
+    <div class="foot"><table class="pay"><tr class="tt"><td colspan="2">${echapper(reglages.devis_payeur)}</td></tr>${payeur("Adresse postale", "devis_payeur_adresse")}
+        ${payeur("Numéro Siret", "devis_payeur_siret")}${payeur("Numéro de TVA Intracommunautaire", "devis_payeur_tva")}</table>
+      <table class="tot"><tr><th>Total HT</th><td>${prix(d.Subtotal)}</td></tr><tr><th>TVA</th><td>${prix(d.Taxes)}</td></tr><tr><th>TOTAL TTC</th><td>${prix(d.Total)}</td></tr></table></div></div>`;
+  }
+  var deborde = (page) => page.scrollHeight > page.clientHeight + 1;
+  function paginer(zone) {
+    const premiere = zone.querySelector(".feuille"), pages = [premiere], titre = premiere.dataset.titre;
+    for (let page = premiere; deborde(page); ) {
+      const corps = page.querySelector("tbody"), vides = corps.querySelectorAll(".vide");
+      if (vides.length > (corps.querySelector(".ajout") ? 1 : 0)) {
+        vides[vides.length - 1].remove();
+        continue;
+      }
+      if (corps.rows.length < 2) break;
+      const suite = page.cloneNode(false), tableau = page.querySelector(".items").cloneNode(true), fin = page.querySelector(".foot, .fin");
+      tableau.querySelector("tbody").replaceChildren();
+      suite.append(Object.assign(document.createElement("div"), { className: "suite", textContent: titre + " (suite)" }), tableau, fin);
+      page.after(suite);
+      const reste = tableau.querySelector("tbody");
+      do
+        reste.prepend(corps.lastElementChild);
+      while (deborde(page) && corps.rows.length > 1);
+      pages.push(page = suite);
+    }
+    if (pages.length > 1) pages.forEach((p, i) => p.append(Object.assign(document.createElement("div"), { className: "folio", textContent: `${i + 1} / ${pages.length}` })));
+    return pages;
+  }
+
+  // src/devis/page.css
+  var page_default = '.feuille,.feuille *{box-sizing:border-box}\n.feuille{--navy:#0d2b5c;--line:#1b1b1b;position:relative;width:210mm;height:297mm;overflow:hidden;padding:15mm 24mm 13mm;background:#fff;color:#111;font:12px Calibri,"Segoe UI",Arial,sans-serif;display:flex;flex-direction:column}\n.feuille>*{flex-shrink:0}\n.feuille .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;min-height:70px}\n.feuille .logo{max-height:80px}.feuille .logo+.logo{max-height:70px}\n.feuille .head{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;align-items:stretch;margin-bottom:14px}\n.feuille .box{border:1px solid var(--line);display:flex;flex-direction:column}\n.feuille .box h3{margin:0;background:var(--navy);color:#fff;font-size:12px;text-align:center;padding:4px}\n.feuille .box .c{flex:1;padding:8px 6px;text-align:center;min-height:88px;white-space:pre-line;font-size:12px;line-height:1.35;overflow-wrap:anywhere}\n.feuille .box.exp .c{display:flex;align-items:center;justify-content:center}\n.feuille .mid{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}\n.feuille .title{font-size:22px;font-weight:800;color:var(--navy)}\n.feuille .numdev{font-size:19px;font-weight:800;color:var(--navy);margin-top:14px;letter-spacing:.5px}\n.feuille .dte{font-size:12px;color:#444;margin-top:6px}\n.feuille .items{width:100%;border-collapse:collapse;margin-top:4px}\n.feuille .items th{background:var(--navy);color:#fff;font-weight:600;padding:5px;border:1px solid var(--line)}\n.feuille .items td{border:1px solid var(--line);padding:4px 5px;height:22px;vertical-align:top;overflow-wrap:anywhere}\n.feuille .items .num{text-align:right;white-space:nowrap}.feuille .items .ctr{text-align:center}\n.feuille .foot{display:flex;justify-content:space-between;align-items:stretch;margin-top:auto;padding-top:10px;gap:14px}\n.feuille .pay{border:1px solid var(--line);width:62%}\n.feuille .pay td{padding:4px 6px}.feuille .pay td:first-child{width:42%}\n.feuille .pay .tt td{font-weight:700;color:var(--navy);padding-bottom:6px}\n.feuille .tot{border-collapse:collapse}\n.feuille .tot th{background:var(--navy);color:#fff;padding:5px 10px;border:1px solid var(--line);text-align:center}\n.feuille .tot td{border:1px solid var(--line);padding:5px 10px;text-align:right;min-width:90px;font-weight:600}\n.feuille .suite{font-size:15px;font-weight:800;color:var(--navy);margin-bottom:10px}\n.feuille .folio{position:absolute;right:24mm;bottom:6mm;font-size:11px;color:#444}\n.feuille.bl .items td{height:26px}\n.feuille .refdev{margin:0 0 10px;color:#333}\n.feuille .rem{margin-top:14px;min-height:60px}\n.feuille .sig{display:flex;gap:14px;margin-top:18px}\n.feuille .sig .box{flex:1;min-height:110px}\n.feuille .sig .c{text-align:left;padding:10px 14px;line-height:1.5}\n.feuille .sigimg{display:block;width:150px;margin:2px 0 0 10px}\n';
+
+  // src/devis/sortie.js
+  var HTML2CANVAS = ["https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js", "sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H"];
+  var IMPRESSION = "@page{size:A4;margin:0}html,body{margin:0;background:#fff}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@media print{.feuille{height:296mm;break-after:page}.feuille:last-child{break-after:auto}}";
+  async function composer(html, titre) {
+    const cadre = document.createElement("iframe");
+    cadre.setAttribute("aria-hidden", "true");
+    cadre.style.cssText = "position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0";
+    document.body.append(cadre);
+    const page = cadre.contentDocument;
+    page.head.innerHTML = `<meta charset="utf-8"><style>${page_default}${IMPRESSION}</style>`;
+    page.title = titre;
+    page.body.innerHTML = html;
+    await Promise.all([page.fonts.ready, ...[...page.images].map((i) => i.decode().catch(() => {
+    }))]);
+    return { cadre, page, feuilles: paginer(page.body) };
+  }
+  async function fichier(html) {
+    const { cadre, page, feuilles } = await composer(html, "Devis"), images = [];
+    try {
+      await chargerBibliotheque(...HTML2CANVAS, page);
+      for (const f of feuilles) {
+        const image2 = await cadre.contentWindow.html2canvas(f, { scale: 2, backgroundColor: "#ffffff" });
+        images.push({ jpeg: Uint8Array.from(atob(image2.toDataURL("image/jpeg", 0.9).split(",")[1]), (c) => c.charCodeAt(0)), largeur: image2.width, hauteur: image2.height });
+      }
+    } finally {
+      cadre.remove();
+    }
+    const pdf = pdfImages(images);
+    let binaire = "";
+    for (let i = 0; i < pdf.length; i += 8192) binaire += String.fromCharCode(...pdf.subarray(i, i + 8192));
+    return btoa(binaire);
+  }
+  async function pdfDevis(id, reglages) {
+    verifierCoordonnees(reglages);
+    const devis = await chargerDevis(id);
+    return { devis, pdf: await fichier(pageDevis(devis, reglages)) };
+  }
+
+  // src/devis/envoi.js
+  var EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+  var ESSAIS = 40;
+  var PERIODE = 500;
+  var OBJET = "Devis {numero}";
+  var COURRIEL = "Bonjour,\n\nVeuillez trouver ci-joint le devis n° {numero}{pour}, d'un montant de {ht} HT, soit {ttc} TTC.\n\nPour le valider, merci de nous retourner le devis signé ou le bon de commande correspondant.\n\nCordialement";
+  var remplir = (modele, valeurs) => modele.replace(/\{(\w+)\}/g, (tout, cle) => valeurs[cle] ?? tout);
+  function demanderEmail(numero) {
+    return new Promise((resolve) => {
+      $("dlg").innerHTML = `<form class="bx"><h3>Adresse e-mail du destinataire</h3><p>Le devis ${echapper(numero)} n'a pas d'adresse e-mail. À qui l'envoyer ?</p>
+      <input type="email" required placeholder="prenom.nom@exemple.fr"><p class="k">Utilisée pour cet envoi seulement, elle n'est pas enregistrée.</p>
+      <div class="actions"><button type="button" class="btn cl">Annuler</button><button class="btn">Envoyer</button></div></form>`;
+      $("dlg").hidden = false;
+      const formulaire = $("dlg").firstChild, champ2 = formulaire.querySelector("input");
+      const finir = (v) => {
+        $("dlg").hidden = true;
+        resolve(v);
+      };
+      formulaire.onsubmit = (e) => {
+        e.preventDefault();
+        const v = champ2.value.trim();
+        if (v.match(EMAIL)?.[0] === v) finir(v);
+        else champ2.select();
+      };
+      formulaire.querySelector(".cl").onclick = () => finir(null);
+      formulaire.onkeydown = (e) => {
+        if (e.key === "Escape") finir(null);
+      };
+      champ2.focus();
+    });
+  }
+  function parFenetre(fenetre, origine, courriel) {
+    return new Promise((resolve) => {
+      let essais = 0;
+      const finir = (r) => {
+        clearInterval(minuterie2);
+        removeEventListener("message", ecouter);
+        resolve(r);
+      };
+      const ecouter = (e) => {
+        if (e.source === fenetre && e.data?.atelier === "envoi-resultat") finir(e.data);
+      };
+      addEventListener("message", ecouter);
+      const minuterie2 = setInterval(() => {
+        if (fenetre.closed) finir({ ok: false, erreur: "fenêtre fermée" });
+        else if (++essais > ESSAIS) finir({ ok: false, erreur: "le service local ne répond pas (lanceur atelier à installer ou à mettre à jour)" });
+        else fenetre.postMessage(courriel, origine);
+      }, PERIODE);
+    });
+  }
+  async function parRelais(adresse, devisId, { to, subject, body, filename, pdf }) {
+    const { baseUrl, token } = await grist.docApi.getAccessToken({ readOnly: true });
+    const reponse = await fetch(adresse, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ grist: { baseUrl, token }, devisId, to, subject, body, filename, pdf })
+    });
+    return reponse.json().catch(() => ({ ok: false, erreur: `réponse illisible du serveur d'envoi (${reponse.status})` }));
+  }
+  function creerEnvoi(lireReglages2) {
+    let enCours2 = false;
+    return async function envoyer({ id, numero = "", nom = "", email = "", courriel }) {
+      const reglages = lireReglages2(), { adresse_relais: relais, adresse_devis: local } = reglages;
+      if (enCours2 || !id) return;
+      if (!relais && !local) {
+        message("Envoi impossible : l'adresse du service d'envoi manque dans la table Reglages.");
+        return;
+      }
+      const service = relais ? null : new URL("/envoyer", local);
+      const fenetre = service && window.open(service, "envoi_devis", "width=520,height=380");
+      if (service && !fenetre) {
+        message("Autorise les fenêtres surgissantes pour Grist, puis recommence.");
+        return;
+      }
+      enCours2 = true;
+      try {
+        message(`Préparation du devis ${numero}…`);
+        const { devis, pdf } = await pdfDevis(id, reglages), client = devis.client, n = devis.Number || "", pour = String(client.Name || nom).trim();
+        const destinataire2 = [client.Email, client.Contact, client.Adresse, email].filter(Boolean).join(" ").match(EMAIL)?.[0] || await demanderEmail(n);
+        if (!destinataire2) {
+          fenetre?.close();
+          message("Envoi annulé.");
+          return;
+        }
+        const valeurs = { numero: n, pour: pour && ` établi pour ${pour}`, ht: euros(devis.Subtotal || 0), ttc: euros(devis.Total || 0) };
+        const envoi = { atelier: "envoyer", to: destinataire2, subject: remplir(reglages.objet_devis || OBJET, valeurs), body: remplir(courriel || reglages.courriel_devis || COURRIEL, valeurs), filename: `Devis ${n}.pdf`, pdf };
+        const resultat = relais ? await parRelais(relais, id, envoi) : await parFenetre(fenetre, service.origin, envoi);
+        if (!resultat.ok) throw new Error(resultat.erreur || "erreur inconnue");
+        message(`✉ Devis ${n} envoyé à ${destinataire2}.`);
+      } catch (e) {
+        fenetre?.close();
+        signaler(new Error("Envoi impossible : " + e.message));
+      } finally {
+        enCours2 = false;
+      }
+    };
   }
 
   // src/widgets/reservations/machines.js
@@ -587,11 +876,11 @@ table.t{border-collapse:collapse;width:100%;font-size:13px}
   function creerPanneau({ etat: etat2, agir: agir2, machine, peutModifier, fermer }) {
     const panneau = $("panneau");
     let affiche = null, modifie = false;
-    const champ = (nom) => panneau.querySelector(`[data-champ="${nom}"]`);
+    const champ2 = (nom) => panneau.querySelector(`[data-champ="${nom}"]`);
     function html(r) {
       const { gestion } = etat2.droits, modif = peutModifier(r), mien = visible(r, gestion), indispo = r.Type === INDISPONIBLE;
       const ligne = (titre, contenu) => `<div class="l"><span class="lbl">${titre}</span>${contenu}</div>`;
-      const saisie = (titre, nom, liste) => ligne(titre, `<input data-champ="${nom}"${liste ? ` list="${liste}"` : ""} value="${echapper(r[nom])}">`);
+      const saisie = (titre, nom, liste2) => ligne(titre, `<input data-champ="${nom}"${liste2 ? ` list="${liste2}"` : ""} value="${echapper(r[nom])}">`);
       const details = indispo ? `<div class="badge g">Plage indisponible</div>` : !mien ? `<div class="k">Créneau réservé par une autre personne.</div>` : `<div>${gestion ? `<b>${echapper(r.Client)}</b><br>${echapper([r.Nom, r.Email].filter(Boolean).join(" · "))}<br>` : r.Client ? echapper(r.Client) + "<br>" : ""}
           ${echapper(r.Public)} · ${euros(r.Taux || 0)} HT/h<br>Coût : <b>${euros(r.Cout || 0)} HT</b>${r.Devis ? `<br><span class="badge">Facturé</span>` : ""}</div>`;
       return `<button class="x" title="Fermer">×</button><h3>${echapper(machine(r.Machine)?.Nom || "Machine")}</h3>
@@ -603,7 +892,7 @@ table.t{border-collapse:collapse;width:100%;font-size:13px}
     function valider() {
       const r = affiche, champs = {};
       for (const nom of CHAMPS) {
-        const valeur = champ(nom)?.value.trim();
+        const valeur = champ2(nom)?.value.trim();
         if (valeur !== void 0 && valeur !== String(r[nom] || "").trim()) champs[nom] = valeur;
       }
       if (!Object.keys(champs).length) {
@@ -623,8 +912,8 @@ table.t{border-collapse:collapse;width:100%;font-size:13px}
       var _a;
       const email = e.target.value.trim(), siens = etat2.reservations.filter((r) => r.Email === email);
       if (e.target.dataset.champ !== "Email" || !email) return;
-      if (!champ("Nom").value.trim() || champ("Nom").value === affiche.Nom) champ("Nom").value = nomPour(email, etat2.reservations);
-      (_a = champ("Client")).value || (_a.value = dernierClient(siens));
+      if (!champ2("Nom").value.trim() || champ2("Nom").value === affiche.Nom) champ2("Nom").value = nomPour(email, etat2.reservations);
+      (_a = champ2("Client")).value || (_a.value = dernierClient(siens));
     });
     panneau.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && e.target.tagName === "INPUT") {
@@ -857,217 +1146,6 @@ table.t{border-collapse:collapse;width:100%;font-size:13px}
     };
   }
 
-  // src/export/pdf-image.js
-  function pdfImage(jpeg, largeur, hauteur) {
-    const L = 595.28, H = 841.89, h = Math.min(H, L * hauteur / largeur), morceaux = [], positions = [], texte = (s2) => new TextEncoder().encode(s2);
-    let taille = 0;
-    const ecrire = (m) => {
-      const o = typeof m === "string" ? texte(m) : m;
-      morceaux.push(o);
-      taille += o.length;
-    };
-    const objet = (n, ...contenu) => {
-      positions[n] = taille;
-      ecrire(`${n} 0 obj
-`);
-      contenu.forEach(ecrire);
-      ecrire("\nendobj\n");
-    };
-    const dessin = `q ${L} 0 0 ${h.toFixed(2)} 0 ${(H - h).toFixed(2)} cm /I Do Q`;
-    ecrire("%PDF-1.4\n");
-    objet(1, "<</Type/Catalog/Pages 2 0 R>>");
-    objet(2, "<</Type/Pages/Kids[3 0 R]/Count 1>>");
-    objet(3, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${L} ${H}]/Resources<</XObject<</I 5 0 R>>>>/Contents 4 0 R>>`);
-    objet(4, `<</Length ${dessin.length}>>stream
-${dessin}
-endstream`);
-    objet(
-      5,
-      `<</Type/XObject/Subtype/Image/Width ${largeur}/Height ${hauteur}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpeg.length}>>stream
-`,
-      jpeg,
-      "\nendstream"
-    );
-    const table = taille;
-    ecrire(`xref
-0 6
-0000000000 65535 f 
-${positions.slice(1).map((p) => String(p).padStart(10, "0") + " 00000 n \n").join("")}`);
-    ecrire(`trailer<</Size 6/Root 1 0 R>>
-startxref
-${table}
-%%EOF`);
-    const pdf = new Uint8Array(taille);
-    let position = 0;
-    for (const m of morceaux) {
-      pdf.set(m, position);
-      position += m.length;
-    }
-    return pdf;
-  }
-
-  // src/widgets/reservations/pdf-devis.js
-  var SECTION = 121;
-  var HTML2CANVAS = ["https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js", "sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H"];
-  var patienter = (ms) => new Promise((r) => setTimeout(r, ms));
-  function lireConstante(code, nom) {
-    const m = code.match(new RegExp(`const ${nom}\\s*=\\s*("(?:[^"\\\\]|\\\\[^])*")`));
-    if (!m) throw new Error("L'aperçu du devis est introuvable.");
-    return JSON.parse(m[1]);
-  }
-  function decoder(v) {
-    if (!Array.isArray(v)) return v;
-    if (v[0] === "L") return v.slice(1).map(decoder);
-    if (v[0] === "O") return Object.fromEntries(Object.entries(v[1]).map(([k, x2]) => [k, decoder(x2)]));
-    return v[0] === "d" || v[0] === "D" ? new Date(v[1] * 1e3) : v;
-  }
-  async function lireDevis(id) {
-    const brut = (await lireTable("Devis")).find((d) => d.id === id);
-    if (!brut) throw new Error("Ce devis n'existe plus.");
-    const devis = Object.fromEntries(Object.entries(brut).map(([k, v]) => [k, decoder(v)]));
-    for (const c of ["Date", "Issued"]) if (typeof devis[c] === "number") devis[c] = new Date(devis[c] * 1e3);
-    return devis;
-  }
-  async function lireApercu() {
-    const section = (await lireTable("_grist_Views_section")).find((x2) => x2.id === SECTION), vue = JSON.parse(JSON.parse(section?.options || "{}").customView || "{}");
-    const code = (typeof vue.widgetOptions === "string" ? JSON.parse(vue.widgetOptions) : vue.widgetOptions)?._js || "";
-    return { html: lireConstante(code, "VISU_HTML"), js: lireConstante(code, "VISU_JS") };
-  }
-  async function pdfDevis(id) {
-    const [devis, apercu] = await Promise.all([lireDevis(id), lireApercu()]), cadre = document.createElement("iframe");
-    cadre.style.cssText = "position:fixed;left:-10000px;top:0;width:1000px;height:1400px;border:0";
-    document.body.append(cadre);
-    try {
-      window.__g_envoi = { ready() {
-      }, onOptions() {
-      }, onRecords() {
-      }, onRecord(f) {
-        setTimeout(() => f(devis), 0);
-      }, setCursorPos: async () => {
-      }, docApi: grist.docApi };
-      const page = cadre.contentDocument, fin = "<\/script>";
-      page.open();
-      page.write(apercu.html.replace(/<script[^>]*grist-plugin-api[^>]*><\/script>/, () => `<script>window.grist=parent.__g_envoi;${fin}`));
-      page.write(`<script>${apercu.js}${fin}`);
-      page.close();
-      for (let i = 0; i < 60 && !page.querySelector(".page"); i++) await patienter(100);
-      const feuille = page.querySelector(".page");
-      if (!feuille) throw new Error("L'aperçu du devis ne s'est pas affiché.");
-      await chargerBibliotheque(...HTML2CANVAS, page);
-      await patienter(500);
-      Object.assign(feuille.style, { transform: "none", position: "static", boxShadow: "none" });
-      page.querySelectorAll(".bar,.refmenu,#toast,.hh").forEach((e) => {
-        e.style.display = "none";
-      });
-      const image = await cadre.contentWindow.html2canvas(feuille, { scale: 2, backgroundColor: "#ffffff" });
-      const octets = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), pdf = pdfImage(octets(image.toDataURL("image/jpeg", 0.9).split(",")[1]), image.width, image.height);
-      let binaire = "";
-      for (let i = 0; i < pdf.length; i += 8192) binaire += String.fromCharCode(...pdf.subarray(i, i + 8192));
-      return { devis, pdf: btoa(binaire) };
-    } finally {
-      cadre.remove();
-      delete window.__g_envoi;
-    }
-  }
-
-  // src/widgets/reservations/envoi.js
-  var EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
-  var ESSAIS = 40;
-  var PERIODE = 500;
-  var OBJET = "Devis {numero}";
-  var COURRIEL = "Bonjour,\n\nVeuillez trouver ci-joint le devis n° {numero}{pour}, d'un montant de {ht} HT, soit {ttc} TTC.\n\nPour le valider, merci de nous retourner le devis signé ou le bon de commande correspondant.\n\nCordialement";
-  var remplir = (modele, valeurs) => modele.replace(/\{(\w+)\}/g, (tout, cle) => valeurs[cle] ?? tout);
-  function demanderEmail(numero) {
-    return new Promise((resolve) => {
-      $("dlg").innerHTML = `<form class="bx"><h3>Adresse e-mail du destinataire</h3><p>Le devis ${echapper(numero)} n'a pas d'adresse e-mail. À qui l'envoyer ?</p>
-      <input type="email" required placeholder="prenom.nom@exemple.fr"><p class="k">Utilisée pour cet envoi seulement, elle n'est pas enregistrée.</p>
-      <div class="actions"><button type="button" class="btn cl">Annuler</button><button class="btn">Envoyer</button></div></form>`;
-      $("dlg").hidden = false;
-      const formulaire = $("dlg").firstChild, champ = formulaire.querySelector("input");
-      const finir = (v) => {
-        $("dlg").hidden = true;
-        resolve(v);
-      };
-      formulaire.onsubmit = (e) => {
-        e.preventDefault();
-        const v = champ.value.trim();
-        if (v.match(EMAIL)?.[0] === v) finir(v);
-        else champ.select();
-      };
-      formulaire.querySelector(".cl").onclick = () => finir(null);
-      formulaire.onkeydown = (e) => {
-        if (e.key === "Escape") finir(null);
-      };
-      champ.focus();
-    });
-  }
-  function parFenetre(fenetre, origine, courriel) {
-    return new Promise((resolve) => {
-      let essais = 0;
-      const finir = (r) => {
-        clearInterval(minuterie2);
-        removeEventListener("message", ecouter);
-        resolve(r);
-      };
-      const ecouter = (e) => {
-        if (e.source === fenetre && e.data?.atelier === "envoi-resultat") finir(e.data);
-      };
-      addEventListener("message", ecouter);
-      const minuterie2 = setInterval(() => {
-        if (fenetre.closed) finir({ ok: false, erreur: "fenêtre fermée" });
-        else if (++essais > ESSAIS) finir({ ok: false, erreur: "le service local ne répond pas (lanceur atelier à installer ou à mettre à jour)" });
-        else fenetre.postMessage(courriel, origine);
-      }, PERIODE);
-    });
-  }
-  async function parRelais(adresse, devisId, { to, subject, body, filename, pdf }) {
-    const { baseUrl, token } = await grist.docApi.getAccessToken({ readOnly: true });
-    const reponse = await fetch(adresse, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ grist: { baseUrl, token }, devisId, to, subject, body, filename, pdf })
-    });
-    return reponse.json().catch(() => ({ ok: false, erreur: `réponse illisible du serveur d'envoi (${reponse.status})` }));
-  }
-  function creerEnvoi(etat2) {
-    let enCours2 = false;
-    return async function envoyer(groupe) {
-      const { adresse_relais: relais, adresse_devis: local, objet_devis: objet, courriel_devis: courriel } = etat2.reglages, id = groupe.dernierDevis;
-      if (enCours2 || !id) return;
-      if (!relais && !local) {
-        message("Envoi impossible : l'adresse du service d'envoi manque dans la table Reglages.");
-        return;
-      }
-      const service = relais ? null : new URL("/envoyer", local);
-      const fenetre = service && window.open(service, "envoi_devis", "width=520,height=380");
-      if (service && !fenetre) {
-        message("Autorise les fenêtres surgissantes pour Grist, puis recommence.");
-        return;
-      }
-      enCours2 = true;
-      try {
-        message(`Préparation du devis ${etat2.devis.get(id) || ""}…`);
-        const { devis, pdf } = await pdfDevis(id), client = devis.Client || {}, numero = devis.Number || "", nom = String(client.Name || groupe.titre || "").trim();
-        const destinataire = [client.Email, client.Contact, client.Adresse, groupe.email].filter(Boolean).join(" ").match(EMAIL)?.[0] || await demanderEmail(numero);
-        if (!destinataire) {
-          fenetre?.close();
-          message("Envoi annulé.");
-          return;
-        }
-        const valeurs = { numero, pour: nom ? ` établi pour ${nom}` : "", ht: euros(devis.Subtotal || 0), ttc: euros(devis.Total || 0) };
-        const envoi = { atelier: "envoyer", to: destinataire, subject: remplir(objet || OBJET, valeurs), body: remplir(courriel || COURRIEL, valeurs), filename: `Devis ${numero}.pdf`, pdf };
-        const resultat = relais ? await parRelais(relais, id, envoi) : await parFenetre(fenetre, service.origin, envoi);
-        if (!resultat.ok) throw new Error(resultat.erreur || "erreur inconnue");
-        message(`✉ Devis ${numero} envoyé à ${destinataire}.`);
-      } catch (e) {
-        fenetre?.close();
-        signaler(new Error("Envoi impossible : " + e.message));
-      } finally {
-        enCours2 = false;
-      }
-    };
-  }
-
   // src/widgets/reservations/fablab.js
   var TABLE = "Acces_fablab_CP";
   var LARGEUR = 140;
@@ -1234,9 +1312,9 @@ ${table}
     const cellules = (r) => `<td>${jour(r.Debut)}</td><td>${echapper(nomMachine(r.Machine))}</td><td>${horaire(r)}</td>`;
     const chiffre = (valeur, texte) => `<div class="kpi"><div class="v">${valeur}</div><div class="t">${texte}</div></div>`;
     const VIDE = `<div class="vide">Aucun créneau.</div>`;
-    function monTempsHtml(liste) {
-      const instant = Date.now() / 1e3, passes = liste.filter((r) => r.Fin <= instant), avenir = liste.filter((r) => r.Fin > instant);
-      return `<div class="kpis">${chiffre(total(passes, "Duree_h"), "temps déjà passé")}${chiffre(total(passes, "Cout"), "coût HT correspondant")}${chiffre(total(avenir, "Duree_h"), `réservé à venir (${avenir.length} créneau${x(avenir.length)})`)}</div>${!liste.length ? VIDE : `<table class="t"><tr><th>Date</th><th>Machine</th><th>Horaire</th><th class="n">Durée</th><th class="n">Taux</th><th class="n">Coût HT</th><th>Statut</th></tr>${liste.map((r) => `<tr>${cellules(r)}<td class="n">${duree(r.Duree_h)}</td><td class="n">${euros(r.Taux || 0)}/h</td><td class="n">${euros(r.Cout || 0)}</td><td>${statut(r)}</td></tr>`).join("")}
+    function monTempsHtml(liste2) {
+      const instant = Date.now() / 1e3, passes = liste2.filter((r) => r.Fin <= instant), avenir = liste2.filter((r) => r.Fin > instant);
+      return `<div class="kpis">${chiffre(total(passes, "Duree_h"), "temps déjà passé")}${chiffre(total(passes, "Cout"), "coût HT correspondant")}${chiffre(total(avenir, "Duree_h"), `réservé à venir (${avenir.length} créneau${x(avenir.length)})`)}</div>${!liste2.length ? VIDE : `<table class="t"><tr><th>Date</th><th>Machine</th><th>Horaire</th><th class="n">Durée</th><th class="n">Taux</th><th class="n">Coût HT</th><th>Statut</th></tr>${liste2.map((r) => `<tr>${cellules(r)}<td class="n">${duree(r.Duree_h)}</td><td class="n">${euros(r.Taux || 0)}/h</td><td class="n">${euros(r.Cout || 0)}</td><td>${statut(r)}</td></tr>`).join("")}
         <tr class="tot"><td colspan="3">Total déjà passé</td><td class="n">${total(passes, "Duree_h")}</td><td></td><td class="n">${total(passes, "Cout")}</td><td></td></tr></table>`}`;
     }
     function groupeHtml(g, i) {
@@ -1251,10 +1329,10 @@ ${table}
       ${replie ? "" : `<table class="t"><tr><th></th><th>Date</th><th>Machine</th><th>Horaire</th><th>Personne</th><th class="n">Durée</th><th class="n">Coût HT</th><th>Statut</th></tr>${montres.map((r) => `<tr class="${coches.has(r.id) ? "coche" : ""}"><td>${r.Devis ? "" : `<input type="checkbox" data-id="${r.id}"${coches.has(r.id) ? " checked" : ""}>`}</td>${cellules(r)}
           <td>${echapper(r.Nom || r.Email)}</td><td class="n">${duree(r.Duree_h)}</td><td class="n">${euros(r.Cout || 0)}</td><td>${statut(r)}</td></tr>`).join("")}</table>`}</div>`;
     }
-    function parClientHtml(liste) {
-      const instant = Date.now() / 1e3, aFacturer = liste.filter((r) => !r.Devis && r.Fin <= instant), factures = liste.filter((r) => r.Devis);
-      for (const id of coches) if (!liste.some((r) => r.id === id && !r.Devis)) coches.delete(id);
-      groupes = parClient(liste, instant).sort((a, b) => tri === "montant" && somme(b.aFacturer, "Cout") - somme(a.aFacturer, "Cout") || parTitre(a, b));
+    function parClientHtml(liste2) {
+      const instant = Date.now() / 1e3, aFacturer = liste2.filter((r) => !r.Devis && r.Fin <= instant), factures = liste2.filter((r) => r.Devis);
+      for (const id of coches) if (!liste2.some((r) => r.id === id && !r.Devis)) coches.delete(id);
+      groupes = parClient(liste2, instant).sort((a, b) => tri === "montant" && somme(b.aFacturer, "Cout") - somme(a.aFacturer, "Cout") || parTitre(a, b));
       return `<div class="kpis">${chiffre(total(aFacturer, "Cout"), `à facturer HT (${total(aFacturer, "Duree_h")}, créneaux terminés)`)}${chiffre(total(factures, "Cout"), `dans un devis HT (${total(factures, "Duree_h")})`)}</div>${groupes.map(groupeHtml).join("") || VIDE}`;
     }
     function afficher3() {
@@ -1265,8 +1343,8 @@ ${table}
       $("tri").hidden = $("masquer").hidden = !gestion;
       redessiner($("an"), `<option value="tout">Toutes les années</option>${annees.map((a) => `<option>${a}</option>`).join("")}`);
       $("an").value = annee;
-      const liste = tous.filter((r) => (annee === "tout" || anneeDe(r) === annee) && correspond(texteRecherche(r, { Nom: nomMachine(r.Machine) }), recherche)).sort((a, b) => b.Debut - a.Debut);
-      redessiner($("temps"), gestion ? parClientHtml(liste) : monTempsHtml(liste));
+      const liste2 = tous.filter((r) => (annee === "tout" || anneeDe(r) === annee) && correspond(texteRecherche(r, { Nom: nomMachine(r.Machine) }), recherche)).sort((a, b) => b.Debut - a.Debut);
+      redessiner($("temps"), gestion ? parClientHtml(liste2) : monTempsHtml(liste2));
     }
     async function creerDevis(g) {
       const creneaux = g.creneaux.filter((r) => coches.has(r.id)), noms = [...new Set(creneaux.map((r) => r.Nom).filter(Boolean))].join(", ");
@@ -1293,7 +1371,7 @@ ${table}
         if (!replies.delete(g.cle)) replies.add(g.cle);
         afficher3();
       }
-      if (b.contains("envoyer")) envoyer(g);
+      if (b.contains("envoyer")) envoyer({ id: g.dernierDevis, numero: etat2.devis.get(g.dernierDevis), nom: g.titre, email: g.email });
       if (b.contains("creer") && !occupe) {
         occupe = true;
         try {
@@ -1386,7 +1464,7 @@ ${table}
     ouvrir("calendrier");
   } });
   var calendrier = creerCalendrier({ etat, agir });
-  var temps = creerTemps({ etat, agir, envoyer: creerEnvoi(etat) });
+  var temps = creerTemps({ etat, agir, envoyer: creerEnvoi(() => etat.reglages) });
   var fablab = creerFablab();
   var ecrans = { machines: ecranMachines, calendrier, temps, fablab };
   var afficher2 = apresClic(() => {

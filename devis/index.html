@@ -1,0 +1,2028 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Devis et tarifs</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#1d2433;background:#fff;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit}
+#barre{flex:none;display:flex;align-items:flex-end;padding:8px 16px 0;border-bottom:1px solid #e4e7ec;background:#f7f7f8}
+#onglets{display:flex;gap:18px}
+.og{background:none;border:0;padding:0;cursor:pointer;font-weight:600;font-size:12.5px;color:#8a909c;display:flex;flex-direction:column;gap:6px;min-width:120px;text-align:center}
+.og::after{content:"";display:block;height:4px;background:#d8dbe0}
+.og.on,.og:hover{color:#1d2433}.og.on::after{background:#6b7280}
+#pdf{margin:0 0 6px auto;border:1px solid #d0d5dd;border-radius:6px;background:#fff;color:#1d2433;font-size:12.5px;font-weight:600;padding:4px 12px;cursor:pointer}#pdf:hover{background:#f2f4f7}
+#vues{flex:1;min-height:0;position:relative}
+.vue{position:absolute;inset:0}
+.aide{color:#667085;font-size:12px}.err{color:#b42318}
+.btn{font-size:12.5px;border:1px solid #0d2b5c;background:#0d2b5c;color:#fff;border-radius:5px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+.btn.cl{background:#fff;color:#0d2b5c}
+.enc{opacity:.5}
+/* menus */
+.menu{position:fixed;z-index:50;background:#fff;border:1px solid #d0d5dd;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);padding:4px 0;font-size:12.5px;min-width:220px;max-width:340px}
+.menu .tt{padding:4px 12px;color:#667;font-size:11px;border-bottom:1px solid #eee;margin-bottom:2px}
+.menu .cf{display:block;width:calc(100% - 16px);margin:4px 8px 6px;font-size:12px;padding:4px 6px;border:1px solid #d0d5dd;border-radius:4px}
+.menu .lst{max-height:260px;overflow:auto}
+.menu .it{display:block;width:100%;border:0;background:none;text-align:left;padding:5px 12px;cursor:pointer}.menu .it:hover{background:#eef4ff}
+.menu .cur{font-weight:700;color:#0d2b5c}.menu .sup{color:#c00;border-top:1px solid #eee}.menu small{color:#667}
+/* liste des devis */
+#v-devis{display:flex}
+#gauche{width:48%;border-right:1px solid #e4e7ec;overflow:auto}
+#hd{position:sticky;top:0;background:#fff;z-index:5;height:48px;padding:0 12px;border-bottom:1px solid #e4e7ec;display:flex;gap:8px;align-items:center}
+#hd h2{margin:0 auto 0 0;font-size:16px;white-space:nowrap}
+#hd .recherche{flex:0 1 180px;min-width:70px}
+#recherche{font-size:12px;padding:5px 8px;border:1px solid #d0d5dd;border-radius:5px;min-width:0}
+#annees{display:flex;flex-wrap:wrap;gap:5px;padding:8px 12px 2px}
+.chip{border:1px solid #d0d5dd;border-radius:4px;padding:2px 9px;cursor:pointer;background:#fff;font-size:12px}.chip.on{background:#1d2433;color:#fff;border-color:#1d2433}
+#memos{margin:8px 12px 4px;display:flex;flex-wrap:wrap;gap:12px;max-width:900px}
+#memos>div{flex:1 1 200px;min-width:0}#memos label{font-size:12px;color:#666;display:block;margin-bottom:3px}#memos i{color:#16b378;font-style:normal;margin-left:6px}
+#memos textarea{display:block;width:100%;min-height:60px;resize:vertical;font-size:13px;padding:6px 8px;border-radius:4px;outline:none;line-height:1.35;border:1px solid #e6d98a;background:#fffbe6}
+#memos textarea:focus{border-color:#d4b800}#memos #devis2{border-color:#8fdcd6;background:#e6f9f7}#memos #devis2:focus{border-color:#2bb3a8}
+#creation{margin:10px 12px;padding:10px 12px;border:1px solid #c7d7fe;background:#f5f8ff;border-radius:8px}
+#creation h3{margin:0 0 6px;font-size:13.5px}
+.g{margin:8px 0;padding:8px;background:#fff;border:1px solid #e4e7ec;border-radius:6px}.g ul{margin:4px 0 6px 18px;padding:0;color:#475467;font-size:12px}
+.manque{color:#b54708}
+.pub{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:12px;color:#475467;margin-top:6px}
+.pub button{border:1px solid #d0d5dd;background:#fff;border-radius:14px;padding:3px 10px;cursor:pointer}.pub button:hover{background:#eef4ff;border-color:#84adff}.pub button:disabled{opacity:.4}
+.pub select{padding:3px 6px;border:1px solid #d0d5dd;border-radius:5px;max-width:220px}
+#liste table{width:100%;border-collapse:collapse;margin-top:4px}
+#liste th{background:#f9fafb;text-align:left;font-weight:600;font-size:11.5px;color:#475467;padding:6px 8px;border-bottom:1px solid #e4e7ec;white-space:nowrap}
+#liste td{padding:7px 8px;border-bottom:1px solid #f0f1f3;vertical-align:top}
+#liste .d{cursor:pointer}#liste .d:hover td{background:#f5f8ff}#liste .sel td,#liste .sel:hover td{background:#e0eaff}
+#liste .n{font-weight:600;white-space:nowrap;color:#0d2b5c}#liste .m{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}#liste .p{color:#475467;font-size:12px}
+#liste .an td{background:#f2f4f7;font-weight:700;padding:6px 8px;border-bottom:1px solid #e4e7ec}
+.x{border:0;background:none;color:#98a2b3;cursor:pointer;font-size:12px;padding:0 4px;opacity:0}.d:hover .x,.x:focus-visible{opacity:1}.x:hover{color:#b42318}
+@media(hover:none){.x{opacity:1}}
+.ch{cursor:pointer;border:1px dashed transparent;border-radius:4px;padding:1px 3px;margin:-2px 0 -2px -4px;background:none;color:inherit;text-align:left}.ch:hover{border-color:#98a2b3;background:#fff}
+.vide{color:#98a2b3}div.vide{padding:20px 12px}
+/* aperçu */
+#droite{flex:1;min-width:0;display:flex;flex-direction:column;background:#e4e7ee}
+#outils{flex:none;height:48px;display:flex;gap:6px;align-items:center;justify-content:flex-end;padding:0 10px;background:#f3f5f9;border-bottom:1px solid #dde}
+#outils button{display:inline-flex;padding:5px 8px;border-radius:4px;cursor:pointer;background:#0d2b5c;color:#fff;border:1px solid #0d2b5c}
+#outils .zb{background:#fff;color:#0d2b5c;border-color:#c5cad6}#outils .zb.on{background:#e0eaff;border-color:#84adff}#outils #bl.on{outline:2px solid #1570ef;outline-offset:1px}
+#pct{min-width:44px;text-align:center;font-size:12px;color:#444}
+#vue{flex:1;min-height:0;overflow:auto;padding:14px}
+#cadre{margin:0 auto;overflow:hidden}
+#pages{display:grid;gap:14px;width:210mm;transform-origin:0 0}
+#pages .feuille{box-shadow:0 2px 10px rgba(0,0,0,.18)}
+#aucun{padding:40px;text-align:center;color:#666}
+.feuille .ref{display:block;cursor:pointer;border:1px dashed transparent;border-radius:3px;padding:1px}.feuille .ref:hover{border-color:#9aa;background:#f3f7ff}
+.feuille .ajout{color:transparent}.feuille tr:hover .ajout,.feuille .plus .ajout{color:#9aa}
+.feuille .plus td{border-style:dashed;border-color:#c5cad6}
+.feuille .ed{display:inline-block;min-width:20px;cursor:text;border:1px dashed transparent;border-radius:3px;padding:0 2px;outline:none}
+.feuille .ed[data-col="Designation"]{display:block;min-height:17px}
+.feuille .ed:hover{border-color:#9aa;background:#f3f7ff}.feuille .ed:focus{border-color:#0d2b5c;background:#fff}.feuille .ed:empty::before{content:attr(data-ph);color:#9aa}
+.feuille .hh{display:block;font-size:10px;color:#667085;margin-top:2px}.feuille .hh .ed{border-bottom:1px dotted #98a2b3}
+/* tarifs */
+#v-tarifs{overflow:auto;padding:8px 12px}
+#tarifs table{border-collapse:collapse;width:100%;margin:10px 0}
+#tarifs th,#tarifs td{border:1px solid #e0e0e0;padding:2px 5px;line-height:18px}
+#tarifs th{background:#f7f7f7;font-weight:normal}#tarifs .t2{background:#fbfbfb;color:#555;font-size:12px}
+#tarifs button{border:1px solid #d9d9d9;border-radius:3px;background:#fff;padding:3px 9px;cursor:pointer;font-size:12px;margin-top:2px}
+#tarifs .l{font-weight:600;background:#f7f7f7;min-width:200px}#tarifs .v{text-align:right;white-space:nowrap}#tarifs .rq{font-style:italic;color:#555;text-align:center}
+#tarifs .uo td{background:#f4f9ff;font-weight:700}#tarifs .sep td{border-top:2px solid #d9d9d9}
+#tarifs h3{font-size:13px;margin:14px 0 4px}#tarifs ul{margin:4px 0 0 18px;padding:0}#tarifs .principe{list-style:none;margin-left:0;font-weight:600}
+#tarifs .ed{outline:none}#tarifs li .ed{display:inline-block;min-width:200px}
+#tarifs [contenteditable]{cursor:text}#tarifs td[contenteditable]:hover,#tarifs .bascule:hover{box-shadow:inset 0 0 0 1px #16b378}#tarifs [contenteditable]:focus{background:#fffbe6;box-shadow:inset 0 0 0 2px #16b378}
+#tarifs .bascule{cursor:pointer;text-align:center}
+#tarifs .fx{position:relative}#tarifs .fx:not(:focus)::after{content:"ƒ";position:absolute;left:3px;top:2px;font-size:10px;color:#16b378}
+.calcule{font-weight:400;font-size:11px;color:#16b378}
+/* prix des matières */
+#v-prix{overflow:auto;font-size:13.5px}
+#prix{padding:14px 16px;min-height:100%;display:flex;flex-direction:column;gap:18px}
+#prix.depot{outline:3px dashed #1570ef;outline-offset:-6px;background:#f5f8ff}
+#prix h2{font-size:17px;margin:0 0 10px}#prix h3{font-size:14px;margin:0 0 8px;color:#344054}#prix h3 .aide{font-weight:400}
+.calc{border:1px solid #d0d5dd;border-radius:12px;padding:12px 14px;background:#f9fafb;max-width:1100px}
+.lg{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.lg label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:#475467}
+.lg input,.lg select{font-size:13.5px;font-weight:400;padding:5px 8px;border:1px solid #d0d5dd;border-radius:7px;background:#fff;color:#1d2433;width:110px}.lg select{width:auto;max-width:280px}
+#resultat{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.k{background:#fff;border:1px solid #e4e7ec;border-radius:10px;padding:7px 12px}.k b{font-size:17px;display:block}.k span{font-size:12px;color:#667085}.k.p{border-color:#1570ef;background:#eff4ff}
+#synthese{border-collapse:collapse;font-size:13px}#synthese th{background:#f7f7f8;text-align:left;font-size:12px;font-weight:600;color:#475467;padding:6px 10px;border-bottom:1px solid #d0d5dd;white-space:nowrap}
+#synthese td{padding:5px 10px;border-bottom:1px solid #eaecf0;white-space:nowrap}#prix .n{text-align:right}
+#import{border:1px solid #1570ef;border-radius:12px;padding:10px 14px;background:#eff4ff;margin-bottom:10px;max-width:1100px}#import .t{font-weight:700;margin-bottom:6px}
+#import table{border-collapse:collapse;font-size:12.5px;margin:6px 0}#import td,#import th{padding:3px 10px;border-bottom:1px solid #d1e0ff;text-align:left}
+#import .b{display:flex;gap:8px;margin-top:6px}#import button{border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:600;border:1px solid #0d2b5c;background:#0d2b5c;color:#fff}#import .s{background:#fff;color:#344054;border-color:#d0d5dd}
+/* adresse du destinataire */
+#dlg{position:fixed;inset:0;background:rgba(16,24,40,.35);display:flex;align-items:center;justify-content:center;z-index:60}
+#dlg .bx{background:#fff;border-radius:12px;padding:18px;width:min(400px,92vw);box-shadow:0 20px 40px rgba(0,0,0,.2)}
+#dlg h3,#dlg p{margin:0 0 10px}#dlg input{width:100%;padding:7px 9px;border:1px solid #d0d5dd;border-radius:7px;margin-bottom:6px}#dlg p.k{border:0;padding:0;font-size:12px;color:#667085}
+#dlg .actions{display:flex;gap:8px;justify-content:flex-end}
+@media(max-width:760px){#v-devis{flex-direction:column;overflow:auto}#gauche{width:auto;flex:none;max-height:55%;border-right:0;border-bottom:1px solid #e4e7ec}#droite{flex:none;height:90%}}
+</style></head><body>
+<div id="barre"><div id="onglets"></div><button id="pdf" title="Télécharger la tarification en PDF" hidden>⤓ PDF</button></div>
+<div id="vues">
+<div class="vue" id="v-devis" hidden>
+  <div id="gauche"><div id="hd"><h2>🧾 Devis</h2><input id="recherche" type="search" placeholder="🔍 Rechercher…"><button class="btn" id="creer">＋ Créer un devis</button></div>
+    <div id="annees"></div>
+    <div id="memos"><div><label for="devis1">📝 Post-it <i id="etat-devis1"></i></label><textarea id="devis1" placeholder="Message (enregistré automatiquement)…"></textarea></div>
+      <div><label for="devis2">📝 Post-it <i id="etat-devis2"></i></label><textarea id="devis2" placeholder="Message (enregistré automatiquement)…"></textarea></div></div>
+    <div id="creation" hidden></div><div id="liste"></div></div>
+  <div id="droite"><div id="outils">
+    <button class="zb" id="moins" title="Dézoomer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6"/></svg></button><span id="pct">100 %</span><button class="zb" id="plus" title="Zoomer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M7.5 10.5h6M10.5 7.5v6"/></svg></button>
+    <button class="zb" id="page" title="Page entière"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="1.5"/><path d="M9 7.5h6M9 11h6M9 14.5h4"/></svg></button><button class="zb" id="largeur" title="Pleine largeur"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg></button>
+    <button id="imprimer" title="Imprimer / PDF"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg></button><button id="bl" title="Afficher le bon de livraison (cliquer à nouveau pour revenir au devis)"><svg viewBox="0 0 24 24" width="18" height="18"><text x="12" y="18" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="16.5" font-weight="800" fill="currentColor" textLength="23" lengthAdjust="spacingAndGlyphs">BL</text></svg></button><button id="envoyer" title="Envoyer le devis par e-mail (PDF joint)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></button></div>
+    <div id="vue"><div id="aucun">Sélectionne un devis dans le tableau.</div><div id="cadre" hidden><div id="pages"></div></div></div></div>
+</div>
+<div class="vue" id="v-tarifs" hidden><div id="tarifs"></div></div>
+<div class="vue" id="v-prix" hidden><div id="prix">
+  <section class="calc"><h2>🧮 Calculateur de brut</h2><div class="lg">
+    <label>Matière<select id="matiere"></select></label>
+    <label>Forme<select id="forme"><option value="plat">Plat (L × l × ép.)</option><option value="rond">Cylindrique (Ø × L)</option></select></label>
+    <label data-forme="rond" hidden>Diamètre (mm)<input id="diametre" inputmode="decimal"></label>
+    <label>Longueur (mm)<input id="longueur" inputmode="decimal"></label>
+    <label data-forme="plat">Largeur (mm)<input id="largeurBrut" inputmode="decimal"></label><label data-forme="plat">Épaisseur (mm)<input id="epaisseur" inputmode="decimal"></label>
+    <label>Quantité<input id="quantite" value="1" inputmode="numeric" style="width:70px"></label>
+    <label>€ HT / kg<input id="kilo" inputmode="decimal" style="width:90px" title="Prix moyen des devis matière si connu, modifiable"></label></div>
+    <div id="resultat"></div></section>
+  <section><h3>Prix moyen au kilo par matière <span class="aide">(d'après le devis le plus récent de chaque matière · glisse un devis matière PDF ici pour mettre les prix à jour)</span></h3><div id="import" hidden></div><table id="synthese"></table></section>
+</div></div>
+</div>
+<div id="dlg" hidden></div>
+<script>
+(() => {
+  // src/commun/texte.js
+  var ENTITES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var echapper = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITES[c]);
+  var sansAccents = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  function correspond(texte2, recherche) {
+    const t = sansAccents(texte2);
+    return sansAccents(recherche).split(/\s+/).every((mot) => t.includes(mot));
+  }
+  function lireNombre(v) {
+    const s = String(v ?? "").replace(/\s/g, "").replace(",", ".").replace(/€$/, "");
+    if (s === "") return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  }
+  function lireHeures(v) {
+    const s = String(v ?? "").toLowerCase().replace(/\s+/g, "");
+    let m = s.match(/^(\d+)h(\d{1,2})?(?:min)?$/);
+    if (m) return Number(m[1]) + Number(m[2] || 0) / 60 || null;
+    m = s.match(/^(\d+)(?:min|mn|m)$/);
+    if (m) return Number(m[1]) / 60 || null;
+    const n = lireNombre(s.replace(/h$/, ""));
+    return n > 0 ? n : null;
+  }
+  var euros = (v) => v == null || v === "" ? "" : Number(v).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+
+  // src/commun/dates.js
+  var FORMATS = {
+    jour: { day: "2-digit", month: "2-digit" },
+    jourMois: { day: "numeric", month: "short" },
+    court: { day: "2-digit", month: "2-digit", year: "2-digit" },
+    normal: { day: "2-digit", month: "2-digit", year: "numeric" },
+    abrege: { day: "numeric", month: "short", year: "numeric" },
+    long: { day: "numeric", month: "long", year: "numeric" }
+  };
+  function enSecondes(v) {
+    const s = v && typeof v.getTime === "function" ? v.getTime() / 1e3 : v;
+    return typeof s === "number" && Number.isFinite(s) ? s : null;
+  }
+  function formaterDate(v, format2 = "normal") {
+    const s = enSecondes(v);
+    return s === null ? "" : new Date(s * 1e3).toLocaleDateString("fr-FR", { timeZone: "UTC", ...FORMATS[format2] });
+  }
+
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut2 = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut2);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut2, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne = { id };
+      for (const k of cles) ligne[k] = table[k][i];
+      return ligne;
+    });
+  }
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var lireSiPermis = (nom) => lireTable(nom).catch((e) => {
+    if (e.refus) return [];
+    throw e;
+  });
+  var lireReglages = async () => Object.fromEntries((await lireSiPermis("Reglages")).map((l) => [l.Cle, String(l.Valeur || "")]));
+  async function peutLire(nom) {
+    try {
+      await lireTable(nom);
+      return true;
+    } catch (e) {
+      if (e.refus) return false;
+      throw e;
+    }
+  }
+  async function modifier(actions) {
+    try {
+      return (await grist.docApi.applyUserActions(actions))?.retValues ?? [];
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var ajouter = async (table, champs) => (await modifier([["AddRecord", table, null, champs]]))[0];
+  var mettreAJour = (table, id, champs) => modifier([["UpdateRecord", table, id, champs]]);
+  var colonnesConnues = /* @__PURE__ */ new Map();
+  async function colonnesDonnees(table) {
+    if (!colonnesConnues.has(table)) {
+      const [tables, colonnes] = await Promise.all([lireTable("_grist_Tables"), lireTable("_grist_Tables_column")]);
+      const parent2 = tables.find((t) => t.tableId === table)?.id;
+      colonnesConnues.set(table, colonnes.filter((c) => c.parentId === parent2 && !c.isFormula && !c.colId.startsWith("gristHelper_")).map((c) => c.colId));
+    }
+    return colonnesConnues.get(table);
+  }
+  var champsRestaurables = (ligne, colonnes) => Object.fromEntries(colonnes.filter((c) => c in ligne).map((c) => [c, ligne[c]]));
+  async function supprimer(table, id) {
+    const ligne = (await lireTable(table)).find((l) => l.id === id);
+    if (!ligne) throw new ErreurGrist("Cette ligne n'existe plus.");
+    const champs = champsRestaurables(ligne, await colonnesDonnees(table));
+    await modifier([["RemoveRecord", table, id]]);
+    return () => modifier([["AddRecord", table, id, champs]]);
+  }
+  function regrouper(charger) {
+    let enCours = null, encore = false;
+    return function lancer() {
+      if (enCours) {
+        encore = true;
+        return enCours;
+      }
+      enCours = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours = null;
+        }
+      })();
+      return enCours;
+    };
+  }
+
+  // src/commun/historique.js
+  function inverser(actions, lireLigne, colonnes = {}) {
+    const inverses = [];
+    for (const [type2, table, cible, champs] of actions) {
+      if (type2 === "AddRecord" || type2 === "BulkAddRecord") continue;
+      const ids = [].concat(cible);
+      const lignes = ids.map((id) => lireLigne(table, id));
+      if (lignes.some((l) => !l)) return null;
+      if (type2 === "UpdateRecord" || type2 === "BulkUpdateRecord") {
+        const avant = {};
+        for (const k in champs) avant[k] = lignes.map((l) => l[k] ?? null);
+        inverses.unshift(["BulkUpdateRecord", table, ids, avant]);
+      } else if (type2 === "RemoveRecord" || type2 === "BulkRemoveRecord") {
+        lignes.forEach((l) => inverses.unshift(["AddRecord", table, l.id, champsRestaurables(l, colonnes[table])]));
+      } else return null;
+    }
+    return inverses;
+  }
+  function creerHistorique(lireLigne, taille = 50) {
+    const pile = [];
+    return {
+      get vide() {
+        return pile.length === 0;
+      },
+      get nombre() {
+        return pile.length;
+      },
+      /** Dernière modification mémorisée, à donner à annuler() pour viser celle-ci même si d'autres ont suivi. */
+      get derniere() {
+        return pile[pile.length - 1] || null;
+      },
+      /** Applique les actions et mémorise de quoi les annuler. En cas d'échec, rien n'est mémorisé. */
+      async executer(actions, libelle = "") {
+        const colonnes = {};
+        for (const [type2, table] of actions) if (type2.endsWith("RemoveRecord")) colonnes[table] = await colonnesDonnees(table);
+        const inverses = inverser(actions, lireLigne, colonnes);
+        const resultats = await modifier(actions);
+        if (inverses) {
+          actions.forEach(([type2, table], i) => {
+            if (type2 === "AddRecord" || type2 === "BulkAddRecord") inverses.unshift(["BulkRemoveRecord", table, [].concat(resultats[i])]);
+          });
+          pile.push({ inverses, libelle });
+          if (pile.length > taille) pile.shift();
+        }
+        return resultats;
+      },
+      /** Annule une modification et la renvoie ; null s'il n'y a rien à annuler. Si Grist refuse, elle reste annulable. */
+      async annuler(modification = pile[pile.length - 1]) {
+        if (!pile.includes(modification)) return null;
+        await modifier(modification.inverses);
+        const i = pile.indexOf(modification);
+        if (i >= 0) pile.splice(i, 1);
+        return modification;
+      }
+    };
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var STYLE_BOUTON = "background:#fff;color:#1d2433;border:0;border-radius:5px;padding:4px 10px;cursor:pointer;font-weight:600;font-size:13px";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte2, duree, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte2);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree);
+  }
+  var message = (texte2, duree = 4500) => afficher(texte2, duree);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+  function proposerAnnulation(texte2, annuler, duree = 12e3) {
+    const b = document.createElement("button");
+    b.textContent = "↶ Annuler";
+    b.style.cssText = STYLE_BOUTON;
+    b.onclick = async () => {
+      bandeau.remove();
+      try {
+        await annuler();
+      } catch (e) {
+        signaler(e);
+      }
+    };
+    afficher(texte2, duree, b);
+  }
+  var preferences = {
+    lire(cle2, defaut = null) {
+      try {
+        const v = localStorage.getItem(cle2);
+        return v === null ? defaut : JSON.parse(v);
+      } catch {
+        return defaut;
+      }
+    },
+    ecrire(cle2, valeur) {
+      try {
+        localStorage.setItem(cle2, JSON.stringify(valeur));
+      } catch {
+      }
+    }
+  };
+  function ajouterStyle(css) {
+    const s = document.createElement("style");
+    s.textContent = css;
+    document.head.append(s);
+  }
+  var texteDe = (el) => el.textContent.replace(/\s+/g, " ").trim();
+  function champRecherche(champ2, prevenir) {
+    ajouterStyle(".recherche{position:relative;display:inline-flex}.recherche input{width:100%;padding-right:26px}.recherche input::-webkit-search-cancel-button{display:none}.recherche button{position:absolute;right:7px;top:50%;margin-top:-8px;width:16px;height:16px;border:0;border-radius:50%;background:#98a2b3;color:#fff;font:bold 9px/16px Arial,sans-serif;padding:0;cursor:pointer}");
+    const cadre = document.createElement("span"), croix = document.createElement("button");
+    cadre.className = "recherche";
+    croix.type = "button";
+    croix.title = "Effacer la recherche";
+    croix.textContent = "✕";
+    champ2.replaceWith(cadre);
+    cadre.append(champ2, croix);
+    const maj = () => {
+      croix.hidden = !champ2.value;
+      prevenir(champ2.value);
+    };
+    champ2.addEventListener("input", maj);
+    croix.onclick = () => {
+      champ2.value = "";
+      maj();
+      champ2.focus();
+    };
+    croix.hidden = !champ2.value;
+    return { vider() {
+      champ2.value = "";
+      maj();
+    } };
+  }
+  function apresClic(afficher3) {
+    let appuye = false, demande = false;
+    document.addEventListener("pointerdown", () => {
+      appuye = true;
+    }, true);
+    for (const type2 of ["pointerup", "pointercancel", "dragend"]) document.addEventListener(type2, () => setTimeout(() => {
+      appuye = false;
+      if (demande) {
+        demande = false;
+        afficher3();
+      }
+    }, 0), true);
+    return () => {
+      if (appuye) demande = true;
+      else afficher3();
+    };
+  }
+  function telecharger(nom, contenu) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(contenu);
+    a.download = nom;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5e3);
+  }
+  function selectionner(el) {
+    const zone = document.createRange();
+    zone.selectNodeContents(el);
+    getSelection().removeAllRanges();
+    getSelection().addRange(zone);
+  }
+  var chargerBibliotheque = (adresse, empreinte, page = document) => new Promise((resolve, reject) => {
+    const s = page.createElement("script");
+    Object.assign(s, { src: adresse, integrity: empreinte, crossOrigin: "anonymous", onload: resolve });
+    s.onerror = () => {
+      s.remove();
+      reject(new Error("Un module nécessaire n'a pas pu être chargé. Vérifie la connexion."));
+    };
+    page.head.append(s);
+  });
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+
+  // src/commun/postit.js
+  var DELAI = 1200;
+  function brancherPostits(table, postits) {
+    const hauteur = (zone) => {
+      zone.style.height = "auto";
+      zone.style.height = Math.max(44, zone.scrollHeight + 2) + "px";
+    };
+    async function charger() {
+      let lignes;
+      try {
+        lignes = await lireTable(table);
+      } catch (e) {
+        for (const p of postits) if (e.refus) p.zone.parentElement.hidden = true;
+        else p.etat.textContent = "⚠ " + e.message;
+        return;
+      }
+      for (const p of postits) {
+        const ligne = lignes.find((l) => l.Cle === p.cle);
+        p.id = ligne?.id ?? null;
+        if (document.activeElement === p.zone || p.zone.value !== (p.enregistre ?? "")) continue;
+        p.zone.value = p.enregistre = ligne?.Texte || "";
+        hauteur(p.zone);
+      }
+    }
+    async function enregistrer(p) {
+      clearTimeout(p.minuterie);
+      const texte2 = p.zone.value;
+      if (texte2 === (p.enregistre ?? "") || p.enCours) return;
+      p.enCours = true;
+      try {
+        if (p.id) await mettreAJour(table, p.id, { Texte: texte2 });
+        else p.id = await ajouter(table, { Cle: p.cle, Texte: texte2 });
+        p.enregistre = texte2;
+        p.etat.textContent = "✓ Enregistré";
+        setTimeout(() => {
+          if (p.etat.textContent === "✓ Enregistré") p.etat.textContent = "";
+        }, 1500);
+      } catch (e) {
+        p.etat.textContent = "⚠ Non enregistré : " + e.message;
+        return;
+      } finally {
+        p.enCours = false;
+      }
+      if (p.zone.value !== texte2) enregistrer(p);
+    }
+    for (const p of postits) {
+      p.zone.addEventListener("input", () => {
+        hauteur(p.zone);
+        p.etat.textContent = "…";
+        clearTimeout(p.minuterie);
+        p.minuterie = setTimeout(() => enregistrer(p), DELAI);
+      });
+      p.zone.addEventListener("blur", () => enregistrer(p));
+    }
+    addEventListener("focus", charger);
+    return charger();
+  }
+
+  // src/devis/modele.js
+  var PUBLICS = ["Interne", "Partenaire (labo dont la tutelle finance l'UAR)", "Externe académique (autres tutelles)", "Externe privé"];
+  var SERVICES = ["Prestation de fabrication", "Libre-service au protolab", "Prestation de BE (discussion, CAO)"];
+  var FORFAIT = "Forfait";
+  var TYPES = [...SERVICES, FORFAIT, "Achats externes"];
+  var SANS_LIVRAISON = [FORFAIT, SERVICES[2]];
+  function decoder(v) {
+    if (!Array.isArray(v)) return v;
+    if (v[0] === "L") return v.slice(1).map(decoder);
+    if (v[0] === "O") return Object.fromEntries(Object.entries(v[1]).map(([k, x]) => [k, decoder(x)]));
+    return v[0] === "d" || v[0] === "D" ? v[1] : v;
+  }
+  var liste = (v) => Array.isArray(v) ? v : [];
+  function lireDevis(ligne) {
+    const d = Object.fromEntries(Object.entries(ligne).map(([k, v]) => [k, decoder(v)])), planning = liste(d.Lignes);
+    return {
+      ...d,
+      client: d.Client && !Array.isArray(d.Client) && typeof d.Client === "object" ? d.Client : {},
+      articles: liste(d.Items).map((a, i) => ({ ...a, planning: a.Libre ? null : planning[i] || null, Pieces: a.Pieces || 1, Total: a.Total ?? a.Quantity * a.Price })),
+      planning
+    };
+  }
+  async function chargerDevis(id) {
+    const ligne = (await lireTable("Devis")).find((d) => d.id === id);
+    if (!ligne) throw new ErreurGrist("Ce devis n'existe plus.");
+    return lireDevis(ligne);
+  }
+  var dateDevis = (d) => enSecondes(d.Date) ?? enSecondes(d.Issued);
+  function annee(d) {
+    const s = dateDevis(d);
+    return s !== null ? new Date(s * 1e3).getUTCFullYear() : Number(String(d.Number || "").match(/^\d{4}/)?.[0] || 0);
+  }
+  function lignesLivraison(devis, planning) {
+    const lignes = devis.planning.map((id) => planning.find((l) => l.id === id)).filter(Boolean).map((l) => ({ projet: l.Projet, designation: l.Designation, quantite: l.Quantite || l.Quantite === 0 ? l.Quantite : 1 }));
+    const ajoutee = (a) => ({ projet: a.Reference, designation: a.Designation || a.Description, quantite: a.Pieces });
+    lignes.push(...devis.articles.filter((a) => a.Libre && !SANS_LIVRAISON.includes(a.Reference)).map(ajoutee));
+    return lignes.length ? lignes : devis.articles.map(ajoutee);
+  }
+  var numeroLivraison = (numero) => /-D\d+$/.test(numero || "") ? numero.replace(/-D(\d+)$/, "-BL$1") : `BL ${numero || ""}`;
+  var COORDONNEES = ["devis_expediteur", "devis_payeur", "devis_payeur_adresse", "devis_payeur_siret", "devis_payeur_tva"];
+  var coordonneesManquantes = (reglages) => COORDONNEES.filter((c) => !reglages[c]);
+  function verifierCoordonnees(reglages) {
+    const manque2 = coordonneesManquantes(reglages);
+    if (manque2.length) throw new ErreurGrist(`Coordonnées de l'atelier absentes de la table Reglages : ${manque2.join(", ")}.`);
+  }
+
+  // src/devis/page.css
+  var page_default = '.feuille,.feuille *{box-sizing:border-box}\n.feuille{--navy:#0d2b5c;--line:#1b1b1b;position:relative;width:210mm;height:297mm;overflow:hidden;padding:15mm 24mm 13mm;background:#fff;color:#111;font:12px Calibri,"Segoe UI",Arial,sans-serif;display:flex;flex-direction:column}\n.feuille>*{flex-shrink:0}\n.feuille .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;min-height:70px}\n.feuille .logo{max-height:80px}.feuille .logo+.logo{max-height:70px}\n.feuille .head{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;align-items:stretch;margin-bottom:14px}\n.feuille .box{border:1px solid var(--line);display:flex;flex-direction:column}\n.feuille .box h3{margin:0;background:var(--navy);color:#fff;font-size:12px;text-align:center;padding:4px}\n.feuille .box .c{flex:1;padding:8px 6px;text-align:center;min-height:88px;white-space:pre-line;font-size:12px;line-height:1.35;overflow-wrap:anywhere}\n.feuille .box.exp .c{display:flex;align-items:center;justify-content:center}\n.feuille .mid{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}\n.feuille .title{font-size:22px;font-weight:800;color:var(--navy)}\n.feuille .numdev{font-size:19px;font-weight:800;color:var(--navy);margin-top:14px;letter-spacing:.5px}\n.feuille .dte{font-size:12px;color:#444;margin-top:6px}\n.feuille .items{width:100%;border-collapse:collapse;margin-top:4px}\n.feuille .items th{background:var(--navy);color:#fff;font-weight:600;padding:5px;border:1px solid var(--line)}\n.feuille .items td{border:1px solid var(--line);padding:4px 5px;height:22px;vertical-align:top;overflow-wrap:anywhere}\n.feuille .items .num{text-align:right;white-space:nowrap}.feuille .items .ctr{text-align:center}\n.feuille .foot{display:flex;justify-content:space-between;align-items:stretch;margin-top:auto;padding-top:10px;gap:14px}\n.feuille .pay{border:1px solid var(--line);width:62%}\n.feuille .pay td{padding:4px 6px}.feuille .pay td:first-child{width:42%}\n.feuille .pay .tt td{font-weight:700;color:var(--navy);padding-bottom:6px}\n.feuille .tot{border-collapse:collapse}\n.feuille .tot th{background:var(--navy);color:#fff;padding:5px 10px;border:1px solid var(--line);text-align:center}\n.feuille .tot td{border:1px solid var(--line);padding:5px 10px;text-align:right;min-width:90px;font-weight:600}\n.feuille .suite{font-size:15px;font-weight:800;color:var(--navy);margin-bottom:10px}\n.feuille .folio{position:absolute;right:24mm;bottom:6mm;font-size:11px;color:#444}\n.feuille.bl .items td{height:26px}\n.feuille .refdev{margin:0 0 10px;color:#333}\n.feuille .rem{margin-top:14px;min-height:60px}\n.feuille .sig{display:flex;gap:14px;margin-top:18px}\n.feuille .sig .box{flex:1;min-height:110px}\n.feuille .sig .c{text-align:left;padding:10px 14px;line-height:1.5}\n.feuille .sigimg{display:block;width:150px;margin:2px 0 0 10px}\n';
+
+  // src/export/pdf-image.js
+  function pdfImages(images) {
+    const L = 595.28, H = 841.89, morceaux = [], positions = [];
+    let taille = 0;
+    const ecrire = (m) => {
+      const o = typeof m === "string" ? new TextEncoder().encode(m) : m;
+      morceaux.push(o);
+      taille += o.length;
+    };
+    const objet = (n, ...contenu) => {
+      positions[n] = taille;
+      ecrire(`${n} 0 obj
+`);
+      contenu.forEach(ecrire);
+      ecrire("\nendobj\n");
+    };
+    const premier = (i) => 3 + 3 * i;
+    ecrire("%PDF-1.4\n");
+    objet(1, "<</Type/Catalog/Pages 2 0 R>>");
+    objet(2, `<</Type/Pages/Kids[${images.map((_, i) => `${premier(i)} 0 R`).join(" ")}]/Count ${images.length}>>`);
+    images.forEach(({ jpeg, largeur: largeur2, hauteur }, i) => {
+      const n = premier(i), h = Math.min(H, L * hauteur / largeur2), dessin = `q ${L} 0 0 ${h.toFixed(2)} 0 ${(H - h).toFixed(2)} cm /I Do Q`;
+      objet(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${L} ${H}]/Resources<</XObject<</I ${n + 2} 0 R>>>>/Contents ${n + 1} 0 R>>`);
+      objet(n + 1, `<</Length ${dessin.length}>>stream
+${dessin}
+endstream`);
+      objet(n + 2, `<</Type/XObject/Subtype/Image/Width ${largeur2}/Height ${hauteur}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpeg.length}>>stream
+`, jpeg, "\nendstream");
+    });
+    const table = taille, nombre = positions.length;
+    ecrire(`xref
+0 ${nombre}
+0000000000 65535 f 
+${positions.slice(1).map((p) => String(p).padStart(10, "0") + " 00000 n \n").join("")}`);
+    ecrire(`trailer<</Size ${nombre}/Root 1 0 R>>
+startxref
+${table}
+%%EOF`);
+    const pdf = new Uint8Array(taille);
+    let position = 0;
+    for (const m of morceaux) {
+      pdf.set(m, position);
+      position += m.length;
+    }
+    return pdf;
+  }
+
+  // src/devis/page.js
+  var LIGNES_DEVIS = 12;
+  var LIGNES_BL = 8;
+  var IMAGE = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/;
+  var qte = (v) => (Number(v) || 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  var prix = (v) => euros(Number(v) || 0);
+  var image = (v, classe, remplacement = "") => IMAGE.test(v || "") ? `<img class="${classe}" src="${v}" alt="">` : remplacement;
+  var logos = (r) => `<div class="top">${image(r.logo_gauche, "logo", "<span></span>")}${image(r.logo_droite, "logo")}</div>`;
+  var boite = (titre, contenu, classe = "") => `<div class="box ${classe}"><h3>${titre}</h3><div class="c">${contenu}</div></div>`;
+  var destinataire = (c, identifiants) => `<b>${echapper(c.Name)}</b>` + [
+    c.Adresse,
+    c.Contact,
+    identifiants && [c.Siret && "SIRET : " + c.Siret, c.TVA && "N° TVA : " + c.TVA].filter(Boolean).join("\n")
+  ].filter(Boolean).map((t) => "\n\n" + echapper(t)).join("");
+  var entete = (reglages, { titre, numero, date, cadre, client }) => `${logos(reglages)}<div class="head">${boite("Expéditeur", echapper(reglages.devis_expediteur), "exp")}
+  <div class="mid"><div class="title">${titre}</div><div class="numdev">${echapper(numero)}</div><div class="dte">du ${date}</div></div>${boite(cadre, client)}</div>`;
+  var champ = (table, id, colonne, texte2, aide, vide2 = "") => `<span class="ed" contenteditable="true" data-table="${table}" data-id="${id}" data-col="${colonne}" data-o="${echapper(texte2)}" data-ph="${vide2}" title="${aide}">${echapper(texte2)}</span>`;
+  var libre = (a, colonne, texte2, aide, vide2) => champ("Devis_lignes_libres", a.Libre, colonne, texte2, aide, vide2);
+  var type = (a) => `<span class="ref" data-${a.Libre ? "libre" : "planning"}="${a.Libre || a.planning}" title="${a.Libre ? "Clic pour changer le type ou supprimer la ligne" : "Clic pour changer le type de prestation"}">${echapper(a.Reference) || "—"}</span>`;
+  function calcul(a) {
+    if (a.Libre) return `${libre(a, "Quantite", qte(a.Quantity), "Heures (ou quantité facturée) : clic pour modifier")} × ` + libre(a, "Prix", prix(a.Price), "Tarif : clic pour modifier. Vide : tarif certifié du type choisi");
+    return `${a.planning ? champ("Planning", a.planning, "Duree", qte(a.Quantity), "Clic pour modifier le temps (heures)") : qte(a.Quantity)} h × ${prix(a.Price)}`;
+  }
+  function article(a, rang, modifiable) {
+    const m = modifiable && (a.Libre || a.planning), designation = echapper(a.Designation || (a.Libre ? "" : a.Description));
+    return `<tr><td class="ctr">${rang + 1}</td><td class="ctr">${m ? type(a) : echapper(a.Reference)}</td>
+    <td>${modifiable && a.Libre ? libre(a, "Designation", a.Designation || "", "Clic pour écrire la désignation", "désignation…") : designation}${modifiable ? `<span class="hh">calcul : ${calcul(a)} (non imprimé)</span>` : ""}</td>
+    <td class="num">${modifiable && a.Libre ? libre(a, "Pieces", qte(a.Pieces), "Nombre de pièces : clic pour modifier") : qte(a.Pieces)}</td>
+    <td class="num">${prix(a.Total / a.Pieces)}</td><td class="num">${prix(a.Total)}</td></tr>`;
+  }
+  function complement(nombre, colonnes, modifiable, minimum) {
+    const vide2 = (ajout) => `<tr class="vide"><td></td><td class="ctr">${ajout ? `<span class="ref ajout" title="Ajouter une ligne (forfait, achat…)">＋</span>` : ""}</td>${"<td></td>".repeat(colonnes - 2)}</tr>`;
+    const manque2 = Math.max(0, minimum - nombre);
+    return vide2(modifiable).repeat(manque2) + (modifiable && !manque2 ? vide2(true).replace("vide", "plus") : "");
+  }
+  function pageDevis(d, reglages, modifiable = false) {
+    const payeur = (titre, cle2) => `<tr><td>${titre}</td><td><b>${echapper(reglages[cle2])}</b></td></tr>`;
+    return `<div class="feuille" data-titre="DEVIS ${echapper(d.Number)}">
+    ${entete(reglages, { titre: "DEVIS", numero: d.Number, date: formaterDate(dateDevis(d)), cadre: "À l'intention de", client: destinataire(d.client, true) })}
+    <table class="items"><colgroup><col style="width:7%"><col style="width:18%"><col><col style="width:9%"><col style="width:12%"><col style="width:13%"></colgroup>
+      <thead><tr><th>Pos.</th><th>Référence</th><th>Désignation</th><th>Qté</th><th>PU HT</th><th>TOTAL HT</th></tr></thead>
+      <tbody>${d.articles.map((a, i) => article(a, i, modifiable)).join("")}${complement(d.articles.length, 6, modifiable, LIGNES_DEVIS)}</tbody></table>
+    <div class="foot"><table class="pay"><tr class="tt"><td colspan="2">${echapper(reglages.devis_payeur)}</td></tr>${payeur("Adresse postale", "devis_payeur_adresse")}
+        ${payeur("Numéro Siret", "devis_payeur_siret")}${payeur("Numéro de TVA Intracommunautaire", "devis_payeur_tva")}</table>
+      <table class="tot"><tr><th>Total HT</th><td>${prix(d.Subtotal)}</td></tr><tr><th>TVA</th><td>${prix(d.Taxes)}</td></tr><tr><th>TOTAL TTC</th><td>${prix(d.Total)}</td></tr></table></div></div>`;
+  }
+  function pageLivraison(d, lignes, reglages, signature) {
+    const jour = (/* @__PURE__ */ new Date()).toLocaleDateString("fr-FR"), numero = numeroLivraison(d.Number), date = formaterDate(dateDevis(d));
+    return `<div class="feuille bl" data-titre="BON DE LIVRAISON ${echapper(numero)}">
+    ${entete(reglages, { titre: "BON DE LIVRAISON", numero, date: jour, cadre: "Livré à", client: destinataire(d.client, false) })}
+    <div class="refdev">Référence devis : <b>${echapper(d.Number)}</b>${date && ` du ${date}`}</div>
+    <table class="items"><colgroup><col style="width:7%"><col style="width:22%"><col><col style="width:10%"><col style="width:14%"></colgroup>
+      <thead><tr><th>Pos.</th><th>Projet</th><th>Désignation</th><th>Qté</th><th>Contrôle</th></tr></thead>
+      <tbody>${lignes.map((l, i) => `<tr><td class="ctr">${i + 1}</td><td class="ctr">${echapper(l.projet)}</td><td>${echapper(l.designation)}</td><td class="num">${qte(l.quantite)}</td><td></td></tr>`).join("")}
+        ${complement(lignes.length, 5, false, LIGNES_BL)}</tbody></table>
+    <div class="fin">${boite("Remarques", "", "rem")}
+      <div class="sig">${boite("Livré par l'UAR", `Nom : ${echapper(reglages.bl_livreur)}
+
+Date : ${jour}
+
+Signature :${image(signature, "sigimg")}`)}${boite("Reçu par (client)", "Nom :\n\nDate :\n\nSignature :")}</div></div></div>`;
+  }
+  var deborde = (page) => page.scrollHeight > page.clientHeight + 1;
+  function paginer(zone) {
+    const premiere = zone.querySelector(".feuille"), pages = [premiere], titre = premiere.dataset.titre;
+    for (let page = premiere; deborde(page); ) {
+      const corps = page.querySelector("tbody"), vides = corps.querySelectorAll(".vide");
+      if (vides.length > (corps.querySelector(".ajout") ? 1 : 0)) {
+        vides[vides.length - 1].remove();
+        continue;
+      }
+      if (corps.rows.length < 2) break;
+      const suite = page.cloneNode(false), tableau = page.querySelector(".items").cloneNode(true), fin = page.querySelector(".foot, .fin");
+      tableau.querySelector("tbody").replaceChildren();
+      suite.append(Object.assign(document.createElement("div"), { className: "suite", textContent: titre + " (suite)" }), tableau, fin);
+      page.after(suite);
+      const reste = tableau.querySelector("tbody");
+      do
+        reste.prepend(corps.lastElementChild);
+      while (deborde(page) && corps.rows.length > 1);
+      pages.push(page = suite);
+    }
+    if (pages.length > 1) pages.forEach((p, i) => p.append(Object.assign(document.createElement("div"), { className: "folio", textContent: `${i + 1} / ${pages.length}` })));
+    return pages;
+  }
+
+  // src/devis/sortie.js
+  var HTML2CANVAS = ["https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js", "sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H"];
+  var IMPRESSION = "@page{size:A4;margin:0}html,body{margin:0;background:#fff}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}@media print{.feuille{height:296mm;break-after:page}.feuille:last-child{break-after:auto}}";
+  async function composer(html, titre) {
+    const cadre = document.createElement("iframe");
+    cadre.setAttribute("aria-hidden", "true");
+    cadre.style.cssText = "position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0";
+    document.body.append(cadre);
+    const page = cadre.contentDocument;
+    page.head.innerHTML = `<meta charset="utf-8"><style>${page_default}${IMPRESSION}</style>`;
+    page.title = titre;
+    page.body.innerHTML = html;
+    await Promise.all([page.fonts.ready, ...[...page.images].map((i) => i.decode().catch(() => {
+    }))]);
+    return { cadre, page, feuilles: paginer(page.body) };
+  }
+  async function imprimer(html, titre) {
+    const { cadre } = await composer(html, titre), avant = document.title;
+    document.title = titre;
+    cadre.contentWindow.focus();
+    cadre.contentWindow.print();
+    setTimeout(() => {
+      document.title = avant;
+      cadre.remove();
+    }, 6e4);
+  }
+  async function fichier(html) {
+    const { cadre, page, feuilles } = await composer(html, "Devis"), images = [];
+    try {
+      await chargerBibliotheque(...HTML2CANVAS, page);
+      for (const f of feuilles) {
+        const image2 = await cadre.contentWindow.html2canvas(f, { scale: 2, backgroundColor: "#ffffff" });
+        images.push({ jpeg: Uint8Array.from(atob(image2.toDataURL("image/jpeg", 0.9).split(",")[1]), (c) => c.charCodeAt(0)), largeur: image2.width, hauteur: image2.height });
+      }
+    } finally {
+      cadre.remove();
+    }
+    const pdf = pdfImages(images);
+    let binaire = "";
+    for (let i = 0; i < pdf.length; i += 8192) binaire += String.fromCharCode(...pdf.subarray(i, i + 8192));
+    return btoa(binaire);
+  }
+  async function pdfDevis(id, reglages) {
+    verifierCoordonnees(reglages);
+    const devis = await chargerDevis(id);
+    return { devis, pdf: await fichier(pageDevis(devis, reglages)) };
+  }
+
+  // src/devis/envoi.js
+  var EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+  var ESSAIS = 40;
+  var PERIODE = 500;
+  var OBJET = "Devis {numero}";
+  var COURRIEL = "Bonjour,\n\nVeuillez trouver ci-joint le devis n° {numero}{pour}, d'un montant de {ht} HT, soit {ttc} TTC.\n\nPour le valider, merci de nous retourner le devis signé ou le bon de commande correspondant.\n\nCordialement";
+  var remplir = (modele, valeurs) => modele.replace(/\{(\w+)\}/g, (tout, cle2) => valeurs[cle2] ?? tout);
+  function demanderEmail(numero) {
+    return new Promise((resolve) => {
+      $("dlg").innerHTML = `<form class="bx"><h3>Adresse e-mail du destinataire</h3><p>Le devis ${echapper(numero)} n'a pas d'adresse e-mail. À qui l'envoyer ?</p>
+      <input type="email" required placeholder="prenom.nom@exemple.fr"><p class="k">Utilisée pour cet envoi seulement, elle n'est pas enregistrée.</p>
+      <div class="actions"><button type="button" class="btn cl">Annuler</button><button class="btn">Envoyer</button></div></form>`;
+      $("dlg").hidden = false;
+      const formulaire = $("dlg").firstChild, champ2 = formulaire.querySelector("input");
+      const finir = (v) => {
+        $("dlg").hidden = true;
+        resolve(v);
+      };
+      formulaire.onsubmit = (e) => {
+        e.preventDefault();
+        const v = champ2.value.trim();
+        if (v.match(EMAIL)?.[0] === v) finir(v);
+        else champ2.select();
+      };
+      formulaire.querySelector(".cl").onclick = () => finir(null);
+      formulaire.onkeydown = (e) => {
+        if (e.key === "Escape") finir(null);
+      };
+      champ2.focus();
+    });
+  }
+  function parFenetre(fenetre, origine, courriel) {
+    return new Promise((resolve) => {
+      let essais = 0;
+      const finir = (r) => {
+        clearInterval(minuterie2);
+        removeEventListener("message", ecouter);
+        resolve(r);
+      };
+      const ecouter = (e) => {
+        if (e.source === fenetre && e.data?.atelier === "envoi-resultat") finir(e.data);
+      };
+      addEventListener("message", ecouter);
+      const minuterie2 = setInterval(() => {
+        if (fenetre.closed) finir({ ok: false, erreur: "fenêtre fermée" });
+        else if (++essais > ESSAIS) finir({ ok: false, erreur: "le service local ne répond pas (lanceur atelier à installer ou à mettre à jour)" });
+        else fenetre.postMessage(courriel, origine);
+      }, PERIODE);
+    });
+  }
+  async function parRelais(adresse, devisId, { to, subject, body, filename, pdf }) {
+    const { baseUrl, token } = await grist.docApi.getAccessToken({ readOnly: true });
+    const reponse = await fetch(adresse, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ grist: { baseUrl, token }, devisId, to, subject, body, filename, pdf })
+    });
+    return reponse.json().catch(() => ({ ok: false, erreur: `réponse illisible du serveur d'envoi (${reponse.status})` }));
+  }
+  function creerEnvoi(lireReglages2) {
+    let enCours = false;
+    return async function envoyer({ id, numero = "", nom = "", email = "", courriel }) {
+      const reglages = lireReglages2(), { adresse_relais: relais, adresse_devis: local } = reglages;
+      if (enCours || !id) return;
+      if (!relais && !local) {
+        message("Envoi impossible : l'adresse du service d'envoi manque dans la table Reglages.");
+        return;
+      }
+      const service = relais ? null : new URL("/envoyer", local);
+      const fenetre = service && window.open(service, "envoi_devis", "width=520,height=380");
+      if (service && !fenetre) {
+        message("Autorise les fenêtres surgissantes pour Grist, puis recommence.");
+        return;
+      }
+      enCours = true;
+      try {
+        message(`Préparation du devis ${numero}…`);
+        const { devis, pdf } = await pdfDevis(id, reglages), client = devis.client, n = devis.Number || "", pour = String(client.Name || nom).trim();
+        const destinataire2 = [client.Email, client.Contact, client.Adresse, email].filter(Boolean).join(" ").match(EMAIL)?.[0] || await demanderEmail(n);
+        if (!destinataire2) {
+          fenetre?.close();
+          message("Envoi annulé.");
+          return;
+        }
+        const valeurs = { numero: n, pour: pour && ` établi pour ${pour}`, ht: euros(devis.Subtotal || 0), ttc: euros(devis.Total || 0) };
+        const envoi = { atelier: "envoyer", to: destinataire2, subject: remplir(reglages.objet_devis || OBJET, valeurs), body: remplir(courriel || reglages.courriel_devis || COURRIEL, valeurs), filename: `Devis ${n}.pdf`, pdf };
+        const resultat = relais ? await parRelais(relais, id, envoi) : await parFenetre(fenetre, service.origin, envoi);
+        if (!resultat.ok) throw new Error(resultat.erreur || "erreur inconnue");
+        message(`✉ Devis ${n} envoyé à ${destinataire2}.`);
+      } catch (e) {
+        fenetre?.close();
+        signaler(new Error("Envoi impossible : " + e.message));
+      } finally {
+        enCours = false;
+      }
+    };
+  }
+
+  // src/widgets/devis/edition.js
+  function brancherEdition(zone, { enregistrer, afficher: afficher3 }) {
+    const caseDe = (e) => e.target.closest?.("[contenteditable]");
+    zone.addEventListener("focusin", (e) => {
+      const c = caseDe(e);
+      if (c?.dataset.brut === void 0) return;
+      c.textContent = c.dataset.brut;
+      selectionner(c);
+    });
+    zone.addEventListener("focusout", async (e) => {
+      const c = caseDe(e);
+      if (!c) return;
+      const texte2 = texteDe(c), avant = (c.dataset.brut ?? c.dataset.o).replace(/\s+/g, " ").trim();
+      if (c.dataset.annule === void 0 && texte2 !== avant) {
+        c.classList.add("enc");
+        await enregistrer(c, texte2);
+        c.classList.remove("enc");
+      }
+      afficher3();
+    });
+    zone.addEventListener("keydown", (e) => {
+      const c = caseDe(e);
+      if (!c) return;
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        c.blur();
+      }
+      if (e.key === "Escape") {
+        c.dataset.annule = "";
+        c.blur();
+      }
+    });
+  }
+  var enSaisie = (zone) => Boolean(document.activeElement?.isContentEditable && zone.contains(document.activeElement));
+
+  // src/widgets/devis/menu.js
+  var menu = null;
+  var fermerMenu = () => {
+    menu?.remove();
+    menu = null;
+  };
+  function ouvrirMenu(ancre, choix, choisir2, { actuel, titre, filtre } = {}) {
+    fermerMenu();
+    menu = document.createElement("div");
+    menu.className = "menu";
+    menu.innerHTML = `${titre ? `<div class="tt">${titre}</div>` : ""}${filtre ? `<input class="cf" placeholder="Filtrer…">` : ""}<div class="lst">` + choix.map((c, i) => `<button class="it ${c.classe || ""}${c.valeur === actuel ? " cur" : ""}" data-i="${i}">${echapper(c.texte)}${c.note ? ` <small>${echapper(c.note)}</small>` : ""}</button>`).join("") + "</div>";
+    document.body.append(menu);
+    const a = ancre.getBoundingClientRect(), h = menu.offsetHeight;
+    menu.style.left = Math.max(4, Math.min(a.left, innerWidth - menu.offsetWidth - 6)) + "px";
+    menu.style.top = Math.max(4, a.bottom + 2 + h > innerHeight ? a.top - h - 2 : a.bottom + 2) + "px";
+    menu.onclick = (e) => {
+      const i = e.target.closest(".it")?.dataset.i;
+      if (i !== void 0) {
+        fermerMenu();
+        choisir2(choix[i].valeur);
+      }
+    };
+    const champ2 = menu.querySelector(".cf");
+    if (!champ2) return;
+    champ2.oninput = () => menu.querySelectorAll(".it").forEach((b) => {
+      b.hidden = !correspond(b.textContent, champ2.value);
+    });
+    champ2.focus();
+  }
+  document.addEventListener("pointerdown", (e) => {
+    if (menu && !menu.contains(e.target)) fermerMenu();
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") fermerMenu();
+  });
+  document.addEventListener("scroll", (e) => {
+    if (menu && !menu.contains(e.target)) fermerMenu();
+  }, true);
+
+  // src/widgets/devis/apercu.js
+  var MARGE = 28;
+  var borner = (z) => Math.max(0.2, Math.min(3, z));
+  function lireSaisie(colonne, texte2) {
+    if (colonne === "Designation") return texte2;
+    const v = texte2.replace(/[\s€]/g, "");
+    if (v === "") return colonne === "Prix" ? null : 0;
+    const n = ["Quantite", "Duree"].includes(colonne) ? lireHeures(v) ?? lireNombre(v) : lireNombre(v);
+    return n === null || n < 0 && colonne !== "Prix" ? void 0 : Math.round(n * 100) / 100;
+  }
+  function creerApercu({ etat: etat2, agir: agir2 }) {
+    const zone = $("pages");
+    let bl = null, zoom = 1, mode = "page", aSaisir = null;
+    const devis = () => etat2.devis.find((d) => d.id === etat2.choisi);
+    const envoyer = creerEnvoi(() => etat2.reglages);
+    function mettreAEchelle() {
+      const L = zone.offsetWidth, H = zone.offsetHeight, page = zone.querySelector(".feuille")?.offsetHeight, vue = $("vue");
+      if (!page) return;
+      if (mode !== "libre") zoom = borner(Math.min((vue.clientWidth - MARGE) / L, mode === "page" ? (vue.clientHeight - MARGE) / page : Infinity));
+      zone.style.transform = `scale(${zoom})`;
+      Object.assign($("cadre").style, { width: L * zoom + "px", height: H * zoom + "px" });
+      $("pct").textContent = Math.round(zoom * 100) + " %";
+      $("page").classList.toggle("on", mode === "page");
+      $("largeur").classList.toggle("on", mode === "largeur");
+    }
+    const zoomer = (f) => {
+      mode = "libre";
+      zoom = borner(zoom * f);
+      mettreAEchelle();
+    };
+    const html = (modifiable) => bl ? pageLivraison(devis(), bl.lignes, etat2.reglages, bl.signature) : pageDevis(devis(), etat2.reglages, modifiable);
+    function afficher3() {
+      if (enSaisie(zone)) return;
+      const d = devis();
+      if (bl && bl.devis !== etat2.choisi) bl = null;
+      $("bl").classList.toggle("on", Boolean(bl));
+      $("cadre").hidden = !d;
+      $("aucun").hidden = Boolean(d);
+      if (!d) return;
+      zone.innerHTML = html(true);
+      paginer(zone);
+      mettreAEchelle();
+      const nouvelle = aSaisir && zone.querySelector(`[data-id="${aSaisir}"][data-col="Designation"]`);
+      if (nouvelle) {
+        aSaisir = null;
+        nouvelle.focus();
+      }
+    }
+    async function lireSignature() {
+      const image2 = (await lireTable("Signatures")).find((s) => s.Nom === "UAR")?.Image;
+      if (!image2) throw new Error("La signature manque dans la table Signatures.");
+      return image2;
+    }
+    async function basculerLivraison() {
+      const d = devis();
+      if (bl) {
+        bl = null;
+        afficher3();
+        return;
+      }
+      if (!d) {
+        message("Sélectionne d'abord un devis dans la liste.");
+        return;
+      }
+      try {
+        const lignes = lignesLivraison(d, d.planning.length ? await lireTable("Planning") : []);
+        let signature = "";
+        try {
+          signature = await lireSignature();
+        } catch (e) {
+          console.error(e);
+          message("Signature indisponible : le bon de livraison est affiché sans elle.", 8e3);
+        }
+        if (etat2.choisi !== d.id) return;
+        bl = { devis: d.id, lignes, signature };
+        afficher3();
+      } catch (e) {
+        signaler(e);
+      }
+    }
+    brancherEdition(zone, { afficher: () => afficher3(), async enregistrer(c, texte2) {
+      const { table, id, col } = c.dataset, valeur = lireSaisie(col, texte2);
+      if (valeur === void 0) {
+        message(["Quantite", "Duree"].includes(col) ? "Temps illisible (exemples : 1,5 ou 1h30)." : "Nombre illisible.");
+        return;
+      }
+      await agir2(({ mettreAJour: mettreAJour2 }) => mettreAJour2(table, Number(id), { [col]: valeur }));
+    } });
+    function menuTypes(cellule) {
+      const { libre: libre2, planning } = cellule.dataset, nouvelle = !libre2 && !planning, actuel = cellule.textContent, forfait = lireNombre(etat2.reglages.prix_forfait);
+      const choix = TYPES.map((t) => ({ valeur: t, texte: t, note: nouvelle && t === FORFAIT && forfait ? `(1 × ${euros(forfait)})` : "" }));
+      if (libre2) choix.push({ valeur: null, texte: "✕ Supprimer cette ligne", classe: "sup" });
+      ouvrirMenu(cellule, choix, (type2) => agir2(async ({ ajouter: ajouter2, mettreAJour: mettreAJour2 }) => {
+        if (planning) await mettreAJour2("Planning", Number(planning), { Reference: type2 });
+        else if (nouvelle) aSaisir = await ajouter2("Devis_lignes_libres", { Devis: etat2.choisi, Reference: type2, Designation: "", Quantite: 1, Prix: type2 === FORFAIT ? forfait : null });
+        else if (type2) await mettreAJour2("Devis_lignes_libres", Number(libre2), { Reference: type2 });
+        else {
+          const remettre = await supprimer("Devis_lignes_libres", Number(libre2));
+          proposerAnnulation("Ligne supprimée", () => agir2(remettre));
+        }
+      }), { actuel, titre: nouvelle ? "Ajouter une ligne" : "" });
+    }
+    zone.addEventListener("click", (e) => {
+      const c = e.target.closest(".ref");
+      if (c) menuTypes(c);
+    });
+    $("moins").onclick = () => zoomer(1 / 1.15);
+    $("plus").onclick = () => zoomer(1.15);
+    for (const m of ["page", "largeur"]) $(m).onclick = () => {
+      mode = m;
+      mettreAEchelle();
+    };
+    $("vue").addEventListener("wheel", (e) => {
+      if (e.ctrlKey) {
+        e.preventDefault();
+        zoomer(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+      }
+    }, { passive: false });
+    new ResizeObserver(() => {
+      if (mode !== "libre") mettreAEchelle();
+    }).observe($("vue"));
+    $("bl").onclick = basculerLivraison;
+    $("imprimer").onclick = async () => {
+      const d = devis();
+      if (!d) {
+        message("Sélectionne d'abord un devis dans la liste.");
+        return;
+      }
+      try {
+        verifierCoordonnees(etat2.reglages);
+        await imprimer(html(false), bl ? `Bon de livraison ${numeroLivraison(d.Number)}` : `Devis ${d.Number}`);
+      } catch (e) {
+        signaler(e);
+      }
+    };
+    $("envoyer").onclick = () => {
+      const d = devis();
+      if (d) envoyer({ id: d.id, numero: d.Number, courriel: etat2.reglages.courriel_devis_atelier });
+      else message("Sélectionne d'abord un devis dans la liste.");
+    };
+    return { afficher: afficher3 };
+  }
+
+  // src/widgets/devis/liste.js
+  var court = (p) => String(p || "").split(" (")[0];
+  var total = (lignes) => euros(lignes.reduce((s, d) => s + (Number(d.Total) || 0), 0));
+  var choixLabos = (etat2) => etat2.labos.map((l) => ({ valeur: l.id, texte: l.Nom || "(sans nom)" })).sort((a, b) => a.texte.localeCompare(b.texte));
+  var laboDe = (d, labos) => labos.find((l) => l.id === d.Laboratoire) || labos.find((l) => l.Nom && l.Nom === d.client.Name);
+  var trier = (devis, labos, an, recherche) => devis.filter((d) => !an || annee(d) === an).filter((d) => correspond([d.Number, laboDe(d, labos)?.Nom, d.client.Name, d.Public, formaterDate(dateDevis(d))].join(" "), recherche)).sort((a, b) => annee(b) - annee(a) || (dateDevis(b) || 0) - (dateDevis(a) || 0) || b.id - a.id);
+  var actionsSuppression = (id, libres, reservations) => [
+    ...reservations.length ? [["BulkUpdateRecord", "Reservations", reservations.map((r) => r.id), { Devis: reservations.map(() => 0) }]] : [],
+    ...libres.length ? [["BulkRemoveRecord", "Devis_lignes_libres", libres.map((l) => l.id)]] : [],
+    ["RemoveRecord", "Devis", id]
+  ];
+  function creerListe({ etat: etat2, agir: agir2, choisir: choisir2 }) {
+    let an = 0, recherche = "";
+    function afficher3() {
+      const annees = [...new Set(etat2.devis.map(annee))].filter(Boolean).sort((a, b) => b - a);
+      if (!annees.includes(an)) an = 0;
+      $("annees").innerHTML = [0, ...annees].map((a) => `<button class="chip${a === an ? " on" : ""}" data-an="${a}">${a || "Toutes les années"}</button>`).join("");
+      const devis = trier(etat2.devis, etat2.labos, an, recherche);
+      if (!devis.length) {
+        $("liste").innerHTML = `<div class="vide">${etat2.devis.length ? "Aucun devis ne correspond." : "Aucun devis pour l'instant : clique sur « ＋ Créer un devis »."}</div>`;
+        return;
+      }
+      const bilan = (titre, lignes) => `<tr class="an"><td></td><td colspan="4">${titre} <span class="p">· ${lignes.length} devis</span></td><td class="m">${total(lignes)}</td></tr>`;
+      let html = "", precedente = null;
+      for (const d of devis) {
+        const a = annee(d);
+        if (!an && a !== precedente) {
+          precedente = a;
+          html += bilan(a || "Sans date", devis.filter((x) => annee(x) === a));
+        }
+        html += `<tr class="d${d.id === etat2.choisi ? " sel" : ""}" data-id="${d.id}"><td><button class="x" title="Supprimer ce devis">✕</button></td><td class="n">${echapper(d.Number)}</td><td>${formaterDate(dateDevis(d))}</td>
+        <td><button class="ch" data-choix="labo" title="Clic pour choisir le laboratoire client">${echapper(laboDe(d, etat2.labos)?.Nom || d.client.Name && d.Laboratoire && d.client.Name || "— choisir —")}</button></td>
+        <td class="p"><button class="ch" data-choix="public" title="Clic pour choisir le public (change le tarif)">${echapper(court(d.Public) || "— choisir —")}</button></td><td class="m">${euros(d.Total || 0)}</td></tr>`;
+      }
+      $("liste").innerHTML = `<table><thead><tr><th></th><th>N°</th><th>Date</th><th>Laboratoire / client</th><th>Public</th><th class="m">Total TTC</th></tr></thead><tbody>${html}${an ? bilan("Total " + an, devis) : ""}</tbody></table>`;
+    }
+    const supprimer2 = (devis) => agir2(async () => {
+      const tables = { Devis: await lireTable("Devis"), Devis_lignes_libres: await lireTable("Devis_lignes_libres"), Reservations: await lireSiPermis("Reservations") };
+      const du = (table) => tables[table].filter((l) => l.Devis === devis.id);
+      const historique = creerHistorique((table, id) => tables[table].find((l) => l.id === id));
+      await historique.executer(actionsSuppression(devis.id, du("Devis_lignes_libres"), du("Reservations")));
+      if (etat2.choisi === devis.id) choisir2(null);
+      proposerAnnulation(`Devis ${devis.Number || ""} supprimé`, () => agir2(async () => {
+        await historique.annuler();
+        choisir2(devis.id);
+      }), 2e4);
+    });
+    const modifierDevis = (id, champs) => agir2(async ({ mettreAJour: mettreAJour2 }) => {
+      await mettreAJour2("Devis", id, champs);
+    });
+    $("annees").onclick = (e) => {
+      const a = e.target.closest("[data-an]");
+      if (a) {
+        an = Number(a.dataset.an);
+        afficher3();
+      }
+    };
+    $("liste").onclick = (e) => {
+      const d = etat2.devis.find((x) => x.id === Number(e.target.closest("tr.d")?.dataset.id)), choix = e.target.closest("[data-choix]");
+      if (!d) return;
+      if (e.target.closest(".x")) supprimer2(d);
+      else if (choix?.dataset.choix === "labo") ouvrirMenu(choix, choixLabos(etat2), (v) => modifierDevis(d.id, { Laboratoire: v }), { actuel: laboDe(d, etat2.labos)?.id, filtre: true });
+      else if (choix) ouvrirMenu(choix, PUBLICS.map((p) => ({ valeur: p, texte: p })), (v) => modifierDevis(d.id, { Public: v }), { actuel: d.Public });
+      else choisir2(d.id);
+    };
+    return { afficher: afficher3, chercher(texte2) {
+      recherche = sansAccents(texte2);
+      afficher3();
+    } };
+  }
+
+  // src/widgets/devis/creation.js
+  function groupes(planning, labos) {
+    const par = /* @__PURE__ */ new Map();
+    for (const l of planning.filter((x) => x.Devis_Maker)) par.set(l.Laboratoire || 0, [...par.get(l.Laboratoire || 0) || [], l]);
+    return [...par].map(([labo, lignes]) => ({ labo, nom: labos.find((l) => l.id === labo)?.Nom || "(sans laboratoire)", lignes }));
+  }
+  var VISIBLES = 8;
+  var manque = (t) => ` · <span class="manque">${t}</span>`;
+  var ligneHtml = (l) => `<li>${echapper(l.Designation || "(sans désignation)")}${l.Duree ? ` · ${String(l.Duree).replace(".", ",")} h` : manque("durée vide")}${l.Reference ? "" : manque("type de prestation vide")}</li>`;
+  var publics = (cle2) => `<div class="pub">${cle2 === "vide" ? `<select id="labo"></select>` : ""} Public : ${PUBLICS.map((p, i) => `<button data-groupe="${cle2}" data-public="${i}" title="${echapper(p)}">${echapper(court(p))}</button>`).join("")}</div>`;
+  function creerCreation({ etat: etat2, agir: agir2, choisir: choisir2 }) {
+    const zone = $("creation");
+    let choix = [];
+    async function ouvrir2() {
+      if (!zone.hidden) {
+        zone.hidden = true;
+        return;
+      }
+      try {
+        choix = groupes(await lireTable("Planning"), etat2.labos);
+      } catch (e) {
+        signaler(e);
+        return;
+      }
+      zone.innerHTML = `<h3>Créer un devis</h3>${choix.length ? `<div class="aide">À partir des lignes cochées « Devis Maker » dans le Planning (elles sont décochées une fois le devis créé) :</div>` : `<div class="aide">Aucune ligne cochée « Devis Maker » dans le Planning.</div>`}
+      ${choix.map((g, i) => `<div class="g"><b>${echapper(g.nom)}</b> — ${g.lignes.length} ligne${g.lignes.length > 1 ? "s" : ""}<ul>${g.lignes.slice(0, VISIBLES).map(ligneHtml).join("")}
+        ${g.lignes.length > VISIBLES ? `<li>… et ${g.lignes.length - VISIBLES} autres</li>` : ""}</ul>${publics(i)}</div>`).join("")}
+      <div class="g"><b>Devis vide</b> <span class="aide">(forfait, achats… : les lignes s'ajoutent ensuite dans le devis imprimable)</span>${publics("vide")}</div>
+      <button class="btn cl fermer">Fermer</button>`;
+      $("labo").innerHTML = `<option value="0">— laboratoire —</option>` + choixLabos(etat2).map((l) => `<option value="${l.valeur}">${echapper(l.texte)}</option>`).join("");
+      zone.hidden = false;
+    }
+    async function creer(groupe, champs) {
+      const actions = [["AddRecord", "Devis", null, champs]];
+      if (groupe) {
+        const ids = groupe.lignes.map((l) => l.id), cochees = new Set((await lireTable("Planning")).filter((l) => l.Devis_Maker).map((l) => l.id));
+        if (!ids.every((id2) => cochees.has(id2))) throw new ErreurGrist("Ces lignes viennent d'être changées dans le Planning. Rouvre « Créer un devis » pour voir les lignes à jour.");
+        champs.Lignes_choisies = ["L", ...ids];
+        actions.push(["BulkUpdateRecord", "Planning", ids, { Devis_Maker: ids.map(() => false) }]);
+      }
+      const [id] = await modifier(actions);
+      choisir2(id);
+      const numero = (await lireTable("Devis")).find((d) => d.id === id)?.Number || "";
+      message(`✓ Devis ${numero} créé pour ${groupe?.nom || etat2.labos.find((l) => l.id === champs.Laboratoire)?.Nom || "un client à choisir"}.`);
+    }
+    zone.onclick = async (e) => {
+      const b = e.target.closest("[data-groupe]");
+      if (e.target.closest(".fermer")) zone.hidden = true;
+      if (!b) return;
+      const groupe = choix[b.dataset.groupe] || null, champs = { Laboratoire: groupe ? groupe.labo : Number($("labo").value), Public: PUBLICS[b.dataset.public] };
+      zone.querySelectorAll("button").forEach((x) => {
+        x.disabled = true;
+      });
+      await agir2(() => creer(groupe, champs));
+      zone.hidden = true;
+    };
+    return { ouvrir: ouvrir2 };
+  }
+
+  // src/widgets/devis/matieres.js
+  var cle = (v) => sansAccents(v).replace(/[^a-z0-9]/g, "");
+  var centimes = (v) => Math.round(v * 100) / 100;
+  var parKilo = (ht, kg) => kg ? centimes(ht / kg) : null;
+  var premierNombre = (v) => lireNombre(String(v ?? "").match(/\d+(?:[.,]\d+)?/)?.[0]);
+  function synthese(prix3) {
+    const groupes2 = /* @__PURE__ */ new Map();
+    for (const p of prix3) {
+      const k = `${p.Famille}|${p.Nuance}`, date = p.Date_devis || 0, g = groupes2.get(k);
+      if (g && date < g.date) continue;
+      if (!g || date > g.date) groupes2.set(k, { cle: k, date, articles: [p] });
+      else g.articles.push(p);
+    }
+    return [...groupes2.values()].map(({ cle: cle2, date, articles }) => {
+      const total2 = (c) => articles.reduce((s, a) => s + (Number(a[c]) || 0), 0), kilos = articles.map((a) => a.Prix_kg).filter(Boolean), { Famille, Nuance, Fournisseur, Devis } = articles[0];
+      return { cle: cle2, date, Famille, Nuance, Fournisseur, Devis, nombre: articles.length, moyen: parKilo(total2("Prix_HT"), total2("Poids_kg")), mini: kilos.length ? Math.min(...kilos) : null, maxi: kilos.length ? Math.max(...kilos) : null };
+    }).sort((a, b) => String(a.Famille).localeCompare(b.Famille) || String(a.Nuance).localeCompare(b.Nuance));
+  }
+  var ALIAS = { laitoncuzn40pb3: ["cw614n", "cuzn39"], cuivrecuc2: ["cw009a", "cuc2", "cw008a", "cuc1"], "2017at4": ["2017"], "5083fiplanag3": ["5083"], "7075t6": ["7075"], "1050a": ["1050"] };
+  function masseVolumique({ Famille, Nuance }, materiaux) {
+    const n = cle(Nuance), connus = materiaux.filter((m2) => premierNombre(m2.Masse_volumique)), famille = cle(Famille).replace(/s$/, "");
+    const m = connus.find((x) => {
+      const a = cle(x.Materiau);
+      return (ALIAS[a] || [a]).some((t) => t && n.includes(t));
+    }) || connus.find((x) => cle(x.Autre_designation) && n.includes(cle(x.Autre_designation))) || famille && connus.find((x) => cle(x.Famille).includes(famille));
+    return m ? premierNombre(m.Masse_volumique) : null;
+  }
+  function volume(forme, { longueur, largeur: largeur2, epaisseur, diametre }) {
+    if (forme === "rond") return diametre && longueur ? Math.PI * diametre * diametre / 4 * longueur / 1e3 : null;
+    return longueur && largeur2 && epaisseur ? longueur * largeur2 * epaisseur / 1e3 : null;
+  }
+  var NUANCES = [
+    [/2017/, "Aluminium", "2017"],
+    [/6082/, "Aluminium", "6082 T6"],
+    [/5083/, "Aluminium", "5083"],
+    [/7075/, "Aluminium", "7075"],
+    [/1050/, "Aluminium", "1050"],
+    [/304l/, "Inox", "304L (1.4307)"],
+    [/316l/, "Inox", "316L (1.4404)"],
+    [/cw614n|cuzn39/, "Laiton", "CW614N (CuZn39Pb3)"],
+    [/cw009a|cuc2/, "Cuivre", "CW009A (Cuc2)"],
+    [/cw008a|cuc1/, "Cuivre", "CW008A (Cuc1)"],
+    [/t40|grade2/, "Titane", "T40 / Grade 2"],
+    [/ta6v|grade5/, "Titane", "TA6V / Grade 5"],
+    [/peek/, "Plastique", "PEEK"],
+    [/ptfe/, "Plastique", "PTFE"],
+    [/pom/, "Plastique", "POM-C noir"],
+    [/pmma/, "Plastique", "PMMA incolore"],
+    [/pa6/, "Plastique", "PA 6"]
+  ];
+  function classer(matiere, designation) {
+    const t = cle(matiere + " " + designation), connue = NUANCES.find(([motif]) => motif.test(t));
+    if (connue) return { Famille: connue[1], Nuance: connue[2] };
+    return { Famille: /acier|^s\d|c45|42cd/i.test(matiere) ? "Acier" : "Autre", Nuance: matiere.replace(/^EN\s+[\d\-/ ]+\/\s*/, "").trim() };
+  }
+  var MOIS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+  var ARTICLE = /^\s*(\d{1,4})\s{2,}(.+?)\s{2,}([\d.,]+)\s*UN\s+([\d.,]+)\s+([\d.,]+)\s+(UN|KG)\b.*?\s([\d.,]+)\s*$/;
+  var DIMENSION = /\s(Ø?\s?\d+(?:[.,]\d+)?(?:\s*x\s*\d+(?:[.,]\d+)?)?)\s*(mm)?(\s+naturel)?$/i;
+  function analyserDevis(lignes, fichier2, fournisseurs = []) {
+    const texte2 = lignes.join("\n"), numero = texte2.match(/DEVIS\s*:\s*([A-Z]{2})\s*\/\s*(\d+)\s*\/\s*(\d+)/), jour = texte2.match(/du\s+(\d{1,2})-(\p{L}+)-(\d{4})/iu), mois = jour ? MOIS.indexOf(sansAccents(jour[2])) : -1;
+    const articles = [];
+    lignes.forEach((ligne, i) => {
+      const a = ligne.match(ARTICLE);
+      if (!a) return;
+      const detail = (lignes[i + 1] || "").trim().replace(/\s{2,}\S+\s*$/, ""), taille = detail.match(/\[([\d.]+)mm(?:x([\d.]+)mm)?\]/);
+      let designation = detail.replace(/\s*\[[^\]]*\]\s*/, "").trim();
+      const etat2 = designation.match(/^(T\d+)\s+/)?.[1];
+      if (etat2) designation = designation.slice(etat2.length).trim();
+      const d = designation.match(DIMENSION);
+      articles.push({
+        ...classer(a[2], designation),
+        Poste: Number(a[1]),
+        Forme: (d ? designation.slice(0, d.index) : designation).trim() + (etat2 ? ` (${etat2})` : ""),
+        Dimension: d ? d[1].replace(/\s/g, "").replace("x", "×") : "",
+        Longueur_mm: taille ? Number(taille[1]) : null,
+        Quantite: lireNombre(a[3]),
+        Poids_kg: lireNombre(a[4]),
+        Prix_HT: lireNombre(a[7]),
+        Note: taille?.[2] ? `largeur ${Number(taille[2])} mm` : ""
+      });
+    });
+    return {
+      devis: numero ? numero.slice(1).join("/") : "",
+      date: mois >= 0 ? Date.UTC(jour[3], mois, jour[1]) / 1e3 : null,
+      fichier: fichier2,
+      lignes: articles,
+      fournisseur: fournisseurs.find((f) => f && sansAccents(texte2).includes(sansAccents(f))) || fichier2.replace(/\.pdf$/i, "").split(/[\s_]/)[0]
+    };
+  }
+
+  // src/widgets/devis/lecture-pdf.js
+  var BASE = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/";
+  var LECTEUR = "sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e";
+  var MOTEUR = "sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2";
+  async function chargerLecteur() {
+    if (window.pdfjsLib?.GlobalWorkerOptions.workerSrc) return;
+    await chargerBibliotheque(BASE + "pdf.min.js", LECTEUR);
+    const moteur = await fetch(BASE + "pdf.worker.min.js", { integrity: MOTEUR });
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([await moteur.text()], { type: "text/javascript" }));
+  }
+  async function lignesPdf(octets) {
+    await chargerLecteur();
+    const document2 = await window.pdfjsLib.getDocument({ data: octets }).promise, lignes = [];
+    for (let p = 1; p <= document2.numPages; p++) {
+      const rangees = /* @__PURE__ */ new Map(), { items } = await (await document2.getPage(p)).getTextContent();
+      for (const m of items.filter((x) => x.str?.trim())) {
+        const y = Math.round(m.transform[5] / 3);
+        rangees.set(y, [...rangees.get(y) || [], m]);
+      }
+      for (const [, morceaux] of [...rangees].sort((a, b) => b[0] - a[0])) {
+        let texte2 = "", fin = null;
+        for (const m of morceaux.sort((a, b) => a.transform[4] - b.transform[4])) {
+          const x = m.transform[4];
+          if (fin !== null && x - fin > 3) texte2 += "   ";
+          texte2 += m.str;
+          fin = x + (m.width || 0);
+        }
+        lignes.push(texte2);
+      }
+    }
+    return lignes;
+  }
+
+  // src/widgets/devis/prix.js
+  var COLONNES = ["Famille", "Nuance", "Forme", "Dimension", "Longueur_mm", "Quantite", "Poids_kg", "Prix_HT", "Poste", "Note"];
+  var fixe = (v, d) => v === null ? "—" : v.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  var densite = (rho) => rho ? fixe(rho, 2) + " g/cm³" : "masse volumique inconnue";
+  function creerPrix({ agir: agir2 }) {
+    const zone = $("prix");
+    let prix3 = [], materiaux = [], nuances = [], aImporter = null;
+    function afficher3() {
+      const choisie = $("matiere").value || preferences.lire("devis_matiere", ""), familles = [...new Set(nuances.map((n) => n.Famille))];
+      $("matiere").innerHTML = familles.map((f) => `<optgroup label="${echapper(f)}">${nuances.filter((n) => n.Famille === f).map((n) => `<option value="${echapper(n.cle)}">${echapper(n.Nuance)} — ${densite(masseVolumique(n, materiaux))} — ${euros(n.moyen)}/kg</option>`).join("")}</optgroup>`).join("");
+      $("matiere").value = (nuances.find((n) => n.cle === choisie) || nuances[0])?.cle ?? "";
+      $("synthese").innerHTML = `<tr>${["Famille", "Nuance", "Articles", "€ HT/kg moyen", "mini", "maxi", "Devis"].map((t) => `<th>${t}</th>`).join("")}</tr>` + nuances.map((n) => `<tr><td>${echapper(n.Famille)}</td><td>${echapper(n.Nuance)}</td>
+      <td class="n">${n.nombre}</td><td class="n"><b>${euros(n.moyen)}</b></td><td class="n">${euros(n.mini)}</td><td class="n">${euros(n.maxi)}</td><td class="aide">${echapper([n.Fournisseur, n.Devis, n.date && formaterDate(n.date)].filter(Boolean).join(" · "))}</td></tr>`).join("");
+      calculer2();
+    }
+    function calculer2() {
+      const n = nuances.find((x) => x.cle === $("matiere").value), forme = $("forme").value, lire2 = (id) => lireNombre($(id).value);
+      for (const e of zone.querySelectorAll("[data-forme]")) e.hidden = e.dataset.forme !== forme;
+      if (!$("kilo").dataset.saisi) $("kilo").value = n?.moyen ? String(n.moyen).replace(".", ",") : "";
+      const rho = n ? masseVolumique(n, materiaux) : null, q = lire2("quantite") || 1, kilo = lire2("kilo");
+      const v = volume(forme, { longueur: lire2("longueur"), largeur: lire2("largeurBrut"), epaisseur: lire2("epaisseur"), diametre: lire2("diametre") }), masse = v !== null && rho ? v * rho / 1e3 : null;
+      const carte = (valeur, legende, classe = "") => `<div class="k ${classe}"><b>${valeur}</b><span>${legende}</span></div>`;
+      $("resultat").innerHTML = carte(fixe(v, 1) + " cm³", "volume d'une pièce") + carte(fixe(masse, 3) + " kg", `masse d'une pièce (${densite(rho)})`) + (q > 1 ? carte(fixe(masse && masse * q, 3) + " kg", `masse pour ${q} pièces`) : "") + (kilo && masse ? carte(euros(masse * q * kilo), `coût matière HT${q > 1 ? ` (${q} pièces)` : ""} à ${euros(kilo)}/kg`, "p") : "") + `<span class="aide">${n ? `Prix moyen du devis ${echapper(n.Devis)} : ${echapper(n.Nuance)} (${euros(n.moyen)}/kg, mini ${euros(n.mini)}, maxi ${euros(n.maxi)})` : "Pas de prix au kilo connu pour cette matière : saisis-le si besoin."}</span>`;
+    }
+    const dire = (texte2, erreur = false, bouton = "") => {
+      $("import").innerHTML = `<div class="t${erreur ? " err" : ""}">${texte2}</div>${bouton}`;
+      $("import").hidden = false;
+    };
+    const FERMER = `<div class="b"><button class="s" data-import="non">Fermer</button></div>`;
+    function proposer(r) {
+      if (!r.lignes.length) {
+        dire(`Aucune ligne de prix reconnue dans « ${echapper(r.fichier)} ».`, true, FERMER);
+        return;
+      }
+      aImporter = r;
+      const nouvelles = [...new Set(r.lignes.map((l) => `${l.Famille} — ${l.Nuance}`))].map((nom) => ({ nom, articles: r.lignes.filter((l) => `${l.Famille} — ${l.Nuance}` === nom) }));
+      const total2 = (articles, c) => articles.reduce((s, a) => s + (a[c] || 0), 0);
+      dire(
+        `📄 ${echapper(r.fournisseur)} · devis ${echapper(r.devis || "?")}${r.date ? " du " + formaterDate(r.date) : ""} · ${r.lignes.length} articles`,
+        false,
+        `<table><tr><th>Matière</th><th>Articles</th><th>€ HT/kg moyen</th></tr>${nouvelles.map(({ nom, articles }) => `<tr><td>${echapper(nom)}</td><td class="n">${articles.length}</td><td class="n"><b>${euros(parKilo(total2(articles, "Prix_HT"), total2(articles, "Poids_kg")))}</b></td></tr>`).join("")}</table>
+      ${prix3.some((p) => r.devis && p.Devis === r.devis) ? "<div>Ce devis est déjà enregistré : ses lignes seront remplacées.</div>" : ""}${r.date ? "" : `<div class="err">Date du devis non trouvée : les prix seront considérés comme les plus anciens.</div>`}
+      <div class="b"><button data-import="oui">Mettre à jour les prix</button><button class="s" data-import="non">Annuler</button></div>`
+      );
+    }
+    const importer = (r) => agir2(async () => {
+      const actuels = await lireTable("Prix_matieres"), nom = r.devis || r.fichier, anciens = actuels.filter((p) => p.Devis === nom), historique = creerHistorique((_, id) => actuels.find((p) => p.id === id));
+      const colonnes = Object.fromEntries(COLONNES.map((c) => [c, r.lignes.map((l) => l[c])])), partout = (v) => r.lignes.map(() => v);
+      await historique.executer([
+        ...anciens.length ? [["BulkRemoveRecord", "Prix_matieres", anciens.map((p) => p.id)]] : [],
+        ["BulkAddRecord", "Prix_matieres", partout(null), { ...colonnes, Fournisseur: partout(r.fournisseur), Devis: partout(nom), Date_devis: partout(r.date) }]
+      ]);
+      proposerAnnulation(`Prix mis à jour avec le devis ${nom} (${r.lignes.length} articles)`, () => agir2(() => historique.annuler()), 2e4);
+    });
+    $("import").onclick = (e) => {
+      const choix = e.target.dataset.import, r = aImporter;
+      if (!choix) return;
+      aImporter = null;
+      $("import").hidden = true;
+      if (choix === "oui" && r) importer(r);
+    };
+    let survols = 0;
+    const survoler = (n) => {
+      survols = Math.max(0, n);
+      zone.classList.toggle("depot", survols > 0);
+    }, fichiers = (e) => e.dataTransfer?.types.includes("Files");
+    zone.addEventListener("dragenter", (e) => {
+      if (fichiers(e)) {
+        e.preventDefault();
+        survoler(survols + 1);
+      }
+    });
+    zone.addEventListener("dragover", (e) => {
+      if (fichiers(e)) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+      }
+    });
+    zone.addEventListener("dragleave", (e) => {
+      if (fichiers(e)) survoler(survols - 1);
+    });
+    zone.addEventListener("drop", async (e) => {
+      if (!fichiers(e)) return;
+      e.preventDefault();
+      survoler(0);
+      const f = [...e.dataTransfer.files].find((x) => /\.pdf$/i.test(x.name));
+      if (!f) {
+        dire("Glisse un devis au format PDF.", true, FERMER);
+        return;
+      }
+      dire(`Lecture de « ${echapper(f.name)} »…`);
+      try {
+        proposer(analyserDevis(await lignesPdf(new Uint8Array(await f.arrayBuffer())), f.name, [...new Set(prix3.map((p) => p.Fournisseur))]));
+      } catch (erreur) {
+        $("import").hidden = true;
+        signaler(new Error("Lecture du PDF impossible : " + erreur.message));
+      }
+    });
+    zone.addEventListener("input", (e) => {
+      if (e.target.id === "kilo") {
+        if (e.target.value) e.target.dataset.saisi = "1";
+        else delete e.target.dataset.saisi;
+      }
+      if (e.target.id === "matiere") {
+        preferences.ecrire("devis_matiere", e.target.value);
+        delete $("kilo").dataset.saisi;
+      }
+      if (e.target.id !== "kilo" || e.target.value) calculer2();
+    });
+    $("kilo").addEventListener("blur", calculer2);
+    return { afficher: afficher3, async lire() {
+      [prix3, materiaux] = await Promise.all([lireTable("Prix_matieres"), lireSiPermis("Proprietes_materiaux")]);
+      nuances = synthese(prix3);
+    } };
+  }
+
+  // src/export/pdf.js
+  var NORMALE = [
+    278,
+    278,
+    355,
+    556,
+    556,
+    889,
+    667,
+    191,
+    333,
+    333,
+    389,
+    584,
+    278,
+    333,
+    278,
+    278,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    278,
+    278,
+    584,
+    584,
+    584,
+    556,
+    1015,
+    667,
+    667,
+    722,
+    722,
+    667,
+    611,
+    778,
+    722,
+    278,
+    500,
+    667,
+    556,
+    833,
+    722,
+    778,
+    667,
+    778,
+    722,
+    667,
+    611,
+    722,
+    667,
+    944,
+    667,
+    667,
+    611,
+    278,
+    278,
+    278,
+    469,
+    556,
+    333,
+    556,
+    556,
+    500,
+    556,
+    556,
+    278,
+    556,
+    556,
+    222,
+    222,
+    500,
+    222,
+    833,
+    556,
+    556,
+    556,
+    556,
+    333,
+    500,
+    278,
+    556,
+    500,
+    722,
+    500,
+    500,
+    500,
+    334,
+    260,
+    334,
+    584
+  ];
+  var GRASSE = [
+    278,
+    333,
+    474,
+    556,
+    556,
+    889,
+    722,
+    238,
+    333,
+    333,
+    389,
+    584,
+    278,
+    333,
+    278,
+    278,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    333,
+    333,
+    584,
+    584,
+    584,
+    611,
+    975,
+    722,
+    722,
+    722,
+    722,
+    667,
+    611,
+    778,
+    722,
+    278,
+    556,
+    722,
+    611,
+    833,
+    722,
+    778,
+    667,
+    778,
+    722,
+    667,
+    611,
+    722,
+    667,
+    944,
+    667,
+    667,
+    611,
+    333,
+    278,
+    333,
+    584,
+    556,
+    333,
+    556,
+    611,
+    556,
+    611,
+    556,
+    333,
+    611,
+    611,
+    278,
+    278,
+    556,
+    278,
+    889,
+    611,
+    611,
+    611,
+    611,
+    389,
+    556,
+    333,
+    611,
+    556,
+    778,
+    556,
+    556,
+    500,
+    389,
+    280,
+    389,
+    584
+  ];
+  function largeur(texte2, gras, corps) {
+    const table = gras ? GRASSE : NORMALE;
+    let total2 = 0;
+    for (const lettre of String(texte2)) {
+      const code = lettre === "€" ? 69 : lettre.normalize("NFD").charCodeAt(0);
+      total2 += table[code - 32] ?? 556;
+    }
+    return total2 * corps / 1e3;
+  }
+  function couper(texte2, gras, corps, maximum) {
+    return String(texte2).split("\n").flatMap((paragraphe) => {
+      const lignes = [];
+      let ligne = "";
+      for (const mot of paragraphe.split(/ +/)) {
+        const essai = ligne ? `${ligne} ${mot}` : mot;
+        if (!ligne || largeur(essai, gras, corps) <= maximum) ligne = essai;
+        else {
+          lignes.push(ligne);
+          ligne = mot;
+        }
+      }
+      return [...lignes, ligne];
+    });
+  }
+  var montant = (v) => v == null ? "" : v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[\u00a0\u202f]/g, " ") + " €";
+  var texteDe2 = (c) => c.n !== void 0 ? montant(c.n) : c.t;
+  var somme = (t) => t.reduce((a, b) => a + b, 0);
+  var MARGE2 = 28;
+  var TITRE = 34;
+  var PAD_H = 2.2;
+  var PAD_V = 1.1;
+  function mettreEnPage(m, corps, place) {
+    const naturelle = Array(m.NC).fill(0), minimale = Array(m.NC).fill(0);
+    m.grid.forEach((ligne, l) => ligne.forEach((c, k) => {
+      if (!c || c.cs > 1) return;
+      const texte2 = texteDe2(c), entiere = largeur(texte2, c.b, corps) + 2 * PAD_H;
+      const coupable = m.wide.includes(k) || c.rs > 1 || l < m.nhead;
+      naturelle[k] = Math.max(naturelle[k], entiere);
+      minimale[k] = Math.max(minimale[k], coupable ? Math.max(...texte2.split(/ +/).map((mot) => largeur(mot, c.b, corps) + 2 * PAD_H)) : entiere);
+    }));
+    const colonnes = [...naturelle];
+    for (let tour = 0; tour < 400 && somme(colonnes) > place; tour++) {
+      const marges = colonnes.map((c, k2) => c - minimale[k2]), k = marges.indexOf(Math.max(...marges));
+      if (marges[k] <= 0) break;
+      colonnes[k] = Math.max(minimale[k], colonnes[k] - Math.min(marges[k], Math.max(1, somme(colonnes) - place)));
+    }
+    const reste = place - somme(colonnes);
+    if (reste < -0.5) return null;
+    if (reste > 0) for (const k of m.wide) colonnes[k] += reste * (k === 3 ? 0.6 : 0.2);
+    const interligne = corps * 1.15, hauteurs = m.grid.map(() => interligne + 2 * PAD_V);
+    const textes = m.grid.map((ligne, l) => ligne.map((c, k) => {
+      if (!c) return null;
+      const lignes = c.n !== void 0 ? [texteDe2(c)] : couper(c.t, c.b, corps, somme(colonnes.slice(k, k + (c.cs || 1))) - 2 * PAD_H);
+      if ((c.rs || 1) === 1) hauteurs[l] = Math.max(hauteurs[l], lignes.length * interligne + 2 * PAD_V);
+      return lignes;
+    }));
+    m.grid.forEach((ligne, l) => ligne.forEach((c, k) => {
+      if (!(c?.rs > 1)) return;
+      const manque2 = textes[l][k].length * interligne + 2 * PAD_V - somme(hauteurs.slice(l, l + c.rs));
+      if (manque2 > 0) hauteurs[l + c.rs - 1] += manque2;
+    }));
+    return { corps, colonnes, hauteurs, textes, interligne };
+  }
+  function choisirPage(m) {
+    let meilleure = null;
+    for (const [largeurPage, hauteurPage] of [[842, 595], [595, 842]]) {
+      for (let corps = 10; corps >= 3.5 && corps > (meilleure?.corps || 0); corps -= 0.25) {
+        const mise = mettreEnPage(m, corps, largeurPage - 2 * MARGE2);
+        if (mise && somme(mise.hauteurs) <= hauteurPage - 2 * MARGE2 - TITRE) {
+          meilleure = { largeurPage, hauteurPage, ...mise };
+          break;
+        }
+      }
+    }
+    return meilleure || { largeurPage: 842, hauteurPage: 595, ...mettreEnPage(m, 3.5, 842 - 2 * MARGE2) || mettreEnPage(m, 3.5, 99999) };
+  }
+  var WINDOWS_1252 = { "€": 128, "’": 146, "œ": 156, "Œ": 140, "…": 133, "–": 150, "—": 151, " ": 32, " ": 32 };
+  var enHexa = (texte2) => "<" + [...String(texte2)].map((l) => {
+    const code = WINDOWS_1252[l] ?? l.charCodeAt(0);
+    return (code > 255 ? 63 : code).toString(16).padStart(2, "0");
+  }).join("") + ">";
+  var couleur = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(" ");
+  var nb = (...v) => v.map((x) => x.toFixed(2)).join(" ");
+  function dessiner(m, p) {
+    const ordres = [], x = [MARGE2], y = [p.hauteurPage - MARGE2 - TITRE];
+    p.colonnes.forEach((l) => x.push(x.at(-1) + l));
+    p.hauteurs.forEach((h) => y.push(y.at(-1) - h));
+    const ecrire = (gauche, bas, texte2, gras, corps, teinte = "#262633") => ordres.push(`BT /${gras ? "F2" : "F1"} ${nb(corps)} Tf ${couleur(teinte)} rg ${nb(gauche, bas)} Td ${enHexa(texte2)} Tj ET`);
+    const cases = m.grid.flatMap((ligne, l) => ligne.map((c, k) => c && {
+      c,
+      textes: p.textes[l][k],
+      gauche: x[k],
+      droite: x[k + (c.cs || 1)],
+      haut: y[l],
+      bas: y[l + (c.rs || 1)]
+    })).filter(Boolean);
+    const cadre = (r) => `${nb(r.gauche, r.bas, r.droite - r.gauche, r.haut - r.bas)} re`;
+    ecrire(MARGE2, p.hauteurPage - MARGE2 - 14, m.titre, true, 14);
+    const date = "Export du " + (/* @__PURE__ */ new Date()).toLocaleDateString("fr-FR");
+    ecrire(p.largeurPage - MARGE2 - largeur(date, false, 8), p.hauteurPage - MARGE2 - 12, date, false, 8, "#777777");
+    for (const r of cases) if (r.c.fill) ordres.push(`${couleur(r.c.fill)} rg ${cadre(r)} f`);
+    ordres.push("0.72 0.72 0.75 RG 0.4 w");
+    for (const r of cases) ordres.push(`${cadre(r)} S`);
+    for (const { c, textes, gauche, droite, haut, bas } of cases) {
+      if (!textes.join("")) continue;
+      let base = c.al === "c" ? (haut + bas + textes.length * p.interligne) / 2 : haut - PAD_V;
+      for (const texte2 of textes) {
+        base -= p.interligne;
+        const l = largeur(texte2, c.b, p.corps);
+        const debut = c.al === "r" ? droite - PAD_H - l : c.al === "c" ? (gauche + droite - l) / 2 : gauche + PAD_H;
+        ecrire(debut, base + p.corps * 0.25, texte2, c.b, p.corps, c.n < 0 ? "#C0161B" : c.it ? "#666666" : void 0);
+      }
+    }
+    return ordres.join("\n");
+  }
+  function fichierPdf(m) {
+    const page = choisirPage(m), dessin = dessiner(m, page);
+    const police = (nom) => `<< /Type /Font /Subtype /Type1 /BaseFont /${nom} /Encoding /WinAnsiEncoding >>`;
+    const objets = [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page.largeurPage} ${page.hauteurPage}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`,
+      police("Helvetica"),
+      police("Helvetica-Bold"),
+      `<< /Length ${dessin.length} >>
+stream
+${dessin}
+endstream`,
+      `<< /Title ${enHexa(m.titre)} >>`
+    ];
+    let sortie = "%PDF-1.4\n";
+    const positions = objets.map((o, i) => {
+      const debut = sortie.length;
+      sortie += `${i + 1} 0 obj
+${o}
+endobj
+`;
+      return String(debut).padStart(10, "0") + " 00000 n \n";
+    });
+    const table = sortie.length;
+    sortie += `xref
+0 ${objets.length + 1}
+0000000000 65535 f 
+${positions.join("")}trailer
+<< /Size ${objets.length + 1} /Root 1 0 R /Info 7 0 R >>
+startxref
+${table}
+%%EOF`;
+    return new Blob([sortie], { type: "application/pdf" });
+  }
+
+  // src/widgets/devis/calcul.js
+  function calculer(texte2) {
+    const s = texte2.replace(/[€%\s]/g, "").replace(/,/g, "."), jetons = s.match(/\d+(?:\.\d+)?|\.\d+|[-+*/()]/g) || [];
+    if (!jetons.length || jetons.join("") !== s) return null;
+    let i = 0;
+    const facteur = () => {
+      const j = jetons[i++];
+      if (j === "-") return -facteur();
+      if (j === "+") return facteur();
+      if (j === "(") {
+        const v2 = somme2();
+        return jetons[i++] === ")" ? v2 : NaN;
+      }
+      return /\d/.test(j || "") ? Number(j) : NaN;
+    };
+    const produit = () => {
+      let v2 = facteur();
+      while (jetons[i] === "*" || jetons[i] === "/") v2 = jetons[i++] === "*" ? v2 * facteur() : v2 / facteur();
+      return v2;
+    };
+    const somme2 = () => {
+      let v2 = produit();
+      while (jetons[i] === "+" || jetons[i] === "-") v2 = jetons[i++] === "+" ? v2 + produit() : v2 - produit();
+      return v2;
+    };
+    const v = somme2();
+    return i === jetons.length && Number.isFinite(v) ? v : null;
+  }
+  function evaluer(saisie) {
+    const s = String(saisie).trim();
+    if (!s) return { valeur: null, formule: "" };
+    const operation = s.replace(/^=/, ""), v = calculer(operation);
+    if (v === null) return null;
+    return { valeur: Math.round(v * 100) / 100, formule: s.startsWith("=") || /[+*/()]|\d\s*-\s*\d/.test(s) ? "=" + operation : "" };
+  }
+
+  // src/widgets/devis/tarifs.js
+  var vide = (v) => v == null || v === "";
+  var format = (f) => (v) => vide(v) ? "" : typeof v === "number" ? f(v) : String(v);
+  var montant2 = (decimales) => format((v) => v.toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: decimales, maximumFractionDigits: decimales }));
+  var pourcent = format((v) => (Math.round(v * 1e4) / 100).toLocaleString("fr-FR") + " %");
+  var entier = format((v) => v.toLocaleString("fr-FR"));
+  var texte = format(String);
+  var LIGNES = [
+    ["Coûts co-tutelles", "Couts_cotutelles", texte, "texte"],
+    ["Consommables et fournitures", "Consommables", euros, "nombre"],
+    ["Sous-traitance (sous-traitance de la maintenance)", "Sous_traitance", euros, "nombre"],
+    ["Amortissement", "Amortissement", texte, "texte"],
+    ["Frais de personnels permanents", "Personnels_permanents", montant2(0), "nombre"],
+    ["Frais de personnels non permanents", "Personnels_non_permanents", montant2(0), "nombre"],
+    ["Frais d'infrastructure et autres dépenses (inclus dans les frais de siège)", "Frais_infrastructure", pourcent, "pourcent"],
+    ["Frais de siège (coût indirect d'administration) = frais de gestion", "Frais_siege", pourcent, "pourcent"],
+    ["Marge", "Marge", pourcent, "pourcent"],
+    ["Heures annuelles d'un ETP", "Heures_annuelles", entier, "nombre"],
+    ["Nombre d'ETP (répartition des frais de personnel)", "Nb_ETP", entier, "nombre"],
+    ["Personnels permanents inclus dans l'UO", "Inclure_permanents", (v) => v ? "oui" : "non", "bascule"]
+  ];
+  var AIDE = "UO = arrondi inférieur de [ (consommables + sous-traitance) / heures annuelles + frais de personnel / (heures annuelles × nb d'ETP) ] × frais de siège × marge (si marge). Frais de personnel = non permanents (+ permanents si inclus).";
+  var EXEMPLES = { pourcent: "un pourcentage ou une opération est attendu (ex. 12,5 ou =10+2,5)", nombre: "un nombre ou une opération est attendu (ex. 1250,50 ou =1000+250,5)" };
+  var COMBINAISONS = SERVICES.flatMap((s) => PUBLICS.map((p) => [s, p]));
+  var formules = (ligne) => {
+    try {
+      return JSON.parse(ligne.Formules || "{}");
+    } catch {
+      return {};
+    }
+  };
+  var virgule = (n) => String(Math.round(n * 100) / 100).replace(".", ",");
+  function brut(ligne, colonne, genre) {
+    const v = ligne[colonne], formule = genre === "nombre" ? formules(ligne)[colonne] : "";
+    if (formule && Math.abs((evaluer(formule)?.valeur ?? NaN) - (Number(v) || 0)) < 0.01) return formule;
+    return typeof v !== "number" ? texte(v) : genre === "pourcent" ? virgule(v * 100) : virgule(v);
+  }
+  function champsSaisis(ligne, colonne, genre, saisie) {
+    if (genre === "texte") return { [colonne]: saisie };
+    const r = evaluer(saisie);
+    if (!r) return null;
+    if (genre === "pourcent") return { [colonne]: r.valeur === null ? null : Math.round(r.valeur * 100) / 1e4 };
+    const { [colonne]: _, ...autres } = formules(ligne);
+    return { [colonne]: r.valeur, Formules: JSON.stringify(r.formule ? { ...autres, [colonne]: r.formule } : autres) };
+  }
+  function rubriques(notes) {
+    const autres = [...new Set(notes.map((n) => n.Categorie))].filter((c) => c && c !== "Principe" && c !== "Légende"), de = (c) => ({ nom: c, titre: c.replace(/^Remarque /, "Remarques "), notes: notes.filter((n) => n.Categorie === c) });
+    return { principe: de("Principe"), suite: [...autres, "Légende"].map(de) };
+  }
+  function modelePdf(lignes, notes, titre) {
+    const NC = 1 + COMBINAISONS.length, t = (v, plus) => ({ t: String(v ?? "").replace(/[\u00a0\u202f]/g, " "), ...plus }), FOND = "#EDEDED", de = ([s, p]) => lignes.find((l) => l.Service === s && l.Public === p) || {};
+    const pleine = (v, plus) => [t(v, { cs: NC, ...plus }), ...Array(NC - 1).fill(null)], { principe, suite } = rubriques(notes);
+    const haut = [t("Type de service", { b: 1, al: "c", fill: FOND, rs: 2 }), ...COMBINAISONS.map(([s], i) => i % PUBLICS.length ? null : t(s, { b: 1, al: "c", fill: FOND, cs: PUBLICS.length }))];
+    return { titre, NC, nhead: 2, nlines: 0, wide: [0], grid: [
+      haut,
+      [null, ...COMBINAISONS.map(([, p]) => t(p, { al: "c", fill: "#F6F6F6" }))],
+      ...LIGNES.map(([nom, colonne, affichage]) => [t(nom, { b: 1 }), ...COMBINAISONS.map((c) => t(de(c).id ? affichage(de(c)[colonne]) : "", { al: "r" }))]),
+      [t("UO (heure)", { b: 1, fill: "#EAF3FF" }), ...COMBINAISONS.map((c) => t(montant2(0)(de(c).UO_heure), { b: 1, al: "r", fill: "#EAF3FF" }))],
+      [t("Remarque", { b: 1 }), ...COMBINAISONS.map((c) => t(de(c).Remarque, { al: "c", it: 1 }))],
+      pleine(AIDE, { it: 1 }),
+      ...[principe, ...suite].filter((r) => r.notes.length).flatMap((r) => [pleine(r.titre, { b: 1, fill: FOND }), ...r.notes.map((n) => pleine(n.Note))])
+    ] };
+  }
+  function creerTarifs({ etat: etat2, agir: agir2 }) {
+    const zone = $("tarifs");
+    let lignes = [], notes = [];
+    const editable = (attributs, affiche, brut2 = affiche) => etat2.droits.admin ? ` contenteditable="true" ${attributs} data-o="${echapper(affiche)}"${brut2 === affiche ? "" : ` data-brut="${echapper(brut2)}"`}` : "";
+    function cellule(ligne, [, colonne, affichage, genre]) {
+      if (!ligne.id) return "<td></td>";
+      const v = affichage(ligne[colonne]), donnees = `data-id="${ligne.id}" data-col="${colonne}" data-genre="${genre}"`;
+      if (genre === "bascule") return `<td class="v${etat2.droits.admin ? ` bascule" ${donnees} title="Clique pour changer` : ""}">${v}</td>`;
+      const b = brut(ligne, colonne, genre), formule = b.startsWith("=");
+      return `<td class="v ed${formule ? ` fx" title="${echapper(b)}` : ""}"${editable(donnees, v, b)}>${echapper(v)}</td>`;
+    }
+    const rubrique = (r, avecTitre = true) => `${avecTitre ? `<h3>${echapper(r.titre)}</h3>` : ""}<ul class="${avecTitre ? "" : "principe"}">${r.notes.map((n) => `<li><span class="ed"${editable(`data-note="${n.id}"`, n.Note || "")}>${echapper(n.Note)}</span></li>`).join("")}</ul>` + (etat2.droits.admin ? `<button data-ajouter="${echapper(r.nom)}">＋ Ajouter</button>` : "");
+    function afficher3() {
+      if (enSaisie(zone)) return;
+      const de = ([s, p]) => lignes.find((l) => l.Service === s && l.Public === p) || {}, { principe, suite } = rubriques(notes);
+      zone.innerHTML = `${etat2.droits.admin ? `<div class="aide">Clique sur une cellule pour la modifier (formules acceptées, ex. =1000+250,5), Entrée pour valider. La ligne UO se recalcule toute seule. Vider une note la supprime.</div>` : ""}
+      ${rubrique(principe, false)}<table><thead><tr><th rowspan="2"><b>Type de service</b></th>${SERVICES.map((s) => `<th colspan="${PUBLICS.length}"><b>${s}</b></th>`).join("")}</tr>
+      <tr>${COMBINAISONS.map(([, p]) => `<th class="t2">${p}</th>`).join("")}</tr></thead><tbody>
+      ${LIGNES.map((l) => `<tr${l[1] === "Heures_annuelles" ? ` class="sep"` : ""}><td class="l">${l[0]}</td>${COMBINAISONS.map((c) => cellule(de(c), l)).join("")}</tr>`).join("")}
+      <tr class="uo" title="${AIDE}"><td class="l">UO (heure) <span class="calcule">ƒ calculée</span></td>${COMBINAISONS.map((c) => `<td class="v">${montant2(0)(de(c).UO_heure)}</td>`).join("")}</tr>
+      <tr><td class="l">Remarque</td>${COMBINAISONS.map((c) => {
+        const l = de(c), r = l.Remarque || "";
+        return l.id ? `<td class="rq ed"${editable(`data-id="${l.id}" data-col="Remarque" data-genre="texte"`, r)}>${echapper(r)}</td>` : "<td></td>";
+      }).join("")}</tr></tbody></table>
+      <div class="aide">${AIDE}</div>${suite.map((r) => rubrique(r)).join("")}`;
+    }
+    const enregistrer = (c, saisie) => agir2(async ({ mettreAJour: mettreAJour2 }) => {
+      const { id, col, genre, note } = c.dataset;
+      if (note && saisie) return mettreAJour2("Tarification_notes", Number(note), { Note: saisie });
+      if (note) {
+        const remettre = await supprimer("Tarification_notes", Number(note));
+        return proposerAnnulation("Note supprimée", () => agir2(remettre));
+      }
+      const champs = champsSaisis(lignes.find((l) => l.id === Number(id)), col, genre, saisie);
+      if (!champs) return message("Saisie refusée : " + EXEMPLES[genre], 8e3);
+      return mettreAJour2("Tarification_certifiee", Number(id), champs);
+    });
+    brancherEdition(zone, { enregistrer, afficher: afficher3 });
+    zone.addEventListener("click", (e) => {
+      const { ajouter: rubriqueChoisie, genre, id, col } = e.target.dataset;
+      if (rubriqueChoisie) agir2(({ ajouter: ajouter2 }) => ajouter2("Tarification_notes", { Categorie: rubriqueChoisie, Note: "Nouvelle note" }));
+      if (genre === "bascule") agir2(({ mettreAJour: mettreAJour2 }) => mettreAJour2("Tarification_certifiee", Number(id), { [col]: !lignes.find((l) => l.id === Number(id))[col] }));
+    });
+    $("pdf").onclick = () => {
+      try {
+        telecharger(`Tarifs atelier ${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.pdf`, fichierPdf(modelePdf(lignes, notes, etat2.reglages.titre_tarifs || "Tarification de l'atelier")));
+      } catch (e) {
+        signaler(e);
+      }
+    };
+    return { afficher: afficher3, async lire() {
+      [lignes, notes] = await Promise.all([lireTable("Tarification_certifiee"), lireTable("Tarification_notes")]);
+    } };
+  }
+
+  // src/widgets/devis/main.js
+  ajouterStyle(page_default);
+  var etat = { droits: null, reglages: {}, devis: [], labos: [], choisi: null };
+  var onglet = preferences.lire("devis_onglet", "devis");
+  var prevenu = false;
+  async function lireDroits() {
+    const [admin, devis, prix3] = await Promise.all(["Parametres", "Devis", "Prix_matieres"].map(peutLire));
+    return { admin, devis, prix: prix3 };
+  }
+  async function lire() {
+    etat.droits || (etat.droits = await lireDroits());
+    const { devis: voitDevis, prix: voitPrix } = etat.droits;
+    if (!voitDevis && onglet === "devis") onglet = "tarifs";
+    const [reglages, devis, labos] = await Promise.all([
+      lireReglages(),
+      voitDevis ? lireTable("Devis") : [],
+      voitDevis ? lireSiPermis("Laboratoires") : [],
+      onglet === "tarifs" && tarifs.lire(),
+      onglet === "prix" && voitPrix && prix2.lire()
+    ]);
+    Object.assign(etat, { reglages, labos, devis: devis.map(lireDevis) });
+  }
+  var recharger = regrouper(async () => {
+    try {
+      await lire();
+      afficher2();
+    } catch (e) {
+      signaler(e);
+    }
+  });
+  async function agir(action) {
+    try {
+      await action({ ajouter, mettreAJour });
+    } catch (e) {
+      signaler(e);
+    }
+    await recharger();
+  }
+  function choisir(id) {
+    if (etat.choisi === id) return;
+    etat.choisi = id;
+    if (id) Promise.resolve(grist.setCursorPos?.({ rowId: id })).catch((e) => console.warn("Curseur Grist :", e));
+    if (etat.droits) afficher2();
+  }
+  var outils = { etat, agir, choisir };
+  var liste2 = creerListe(outils);
+  var apercu = creerApercu(outils);
+  var creation = creerCreation(outils);
+  var tarifs = creerTarifs(outils);
+  var prix2 = creerPrix(outils);
+  var ecrans = { devis: { afficher() {
+    liste2.afficher();
+    apercu.afficher();
+  } }, tarifs, prix: prix2 };
+  var afficher2 = apresClic(() => {
+    const { droits } = etat, titres = { ...droits.devis ? { devis: "🧾 Devis" } : {}, tarifs: "💶 Tarifs", ...droits.prix ? { prix: "🧱 Prix matières" } : {} };
+    if (!titres[onglet]) {
+      ouvrir(Object.keys(titres)[0]);
+      return;
+    }
+    $("onglets").innerHTML = Object.entries(titres).map(([k, t]) => `<button class="og${k === onglet ? " on" : ""}" data-og="${k}">${t}</button>`).join("");
+    $("pdf").hidden = onglet !== "tarifs";
+    for (const k in ecrans) $("v-" + k).hidden = k !== onglet;
+    ecrans[onglet].afficher();
+    if (onglet === "devis" && !prevenu && coordonneesManquantes(etat.reglages).length) {
+      prevenu = true;
+      message("Des coordonnées de l'atelier manquent dans la table Reglages : les devis ne peuvent pas être imprimés ni envoyés.", 1e4);
+    }
+  });
+  function ouvrir(nouveau) {
+    onglet = nouveau;
+    preferences.ecrire("devis_onglet", onglet);
+    recharger();
+  }
+  $("onglets").onclick = (e) => {
+    const o = e.target.closest("[data-og]")?.dataset.og;
+    if (o) ouvrir(o);
+  };
+  $("creer").onclick = creation.ouvrir;
+  champRecherche($("recherche"), (texte2) => {
+    if (etat.droits) liste2.chercher(texte2);
+  });
+  brancherPostits("Notes_devis", ["devis1", "devis2"].map((cle2) => ({ cle: cle2, zone: $(cle2), etat: $("etat-" + cle2) })));
+  grist.ready({ requiredAccess: "full", allowSelectBy: true });
+  grist.onRecords(recharger);
+  grist.onRecord((ligne) => {
+    if (ligne) choisir(ligne.id);
+  });
+  addEventListener("focus", recharger);
+  recharger();
+})();
+</script>
+</body></html>
