@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Propriétés des matériaux</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#000;background:#fff}
+#hd{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid #c0c0c0;padding:8px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#hd h1{font-size:15px;margin:0;font-weight:bold}
+#hd .u{color:#666;font-size:12px;margin-right:auto}
+.grp{display:flex;gap:6px;align-items:center}
+.btn{font:inherit;font-size:12px;border:1px solid #c0c0c0;background:#fff;color:#000;border-radius:4px;padding:4px 9px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#f1f1f1}.btn:disabled{opacity:.4;cursor:default;background:#fff}
+#nf{font:inherit;font-size:12px;padding:4px 8px;border:1px solid #c0c0c0;border-radius:4px;width:160px;color:#000;background:#fff}
+#wrap{padding:12px}
+.blk{overflow-x:auto;margin-bottom:26px}
+table{border-collapse:collapse;table-layout:fixed;border:2px solid #000}
+tr:last-child td{border-bottom:none}
+.prop{padding-left:8px!important;border-right:2px solid #000}
+tr.fam th.f:nth-child(2){border-left:2px solid #000}
+.blk{padding:1px}
+td,th{font-weight:normal;padding:3px 4px;text-align:center;vertical-align:middle;width:86px;min-width:86px;max-width:86px;word-break:break-word;overflow-wrap:anywhere;line-height:1.25;border-bottom:1px solid #000;background:#fff}
+.prop{text-align:left;width:215px;min-width:215px;max-width:215px;background:#fff}
+.s{border-left:2px solid #000}
+tr.fam th.f{border-left:2px solid #000}
+tr.fam th.f:nth-child(2){border-left:none}
+td.g,th.g{background:#d8d8d8}
+tr.fam th{border-bottom:1px solid #000;white-space:normal}
+tr.fam th.prop{border-bottom:1px solid #000}
+tr.mat th{padding:5px 4px}
+.ad{font-size:12px;min-height:15px;margin-top:2px}
+.ad:empty{margin:0;min-height:0;height:0;overflow:hidden}
+
+tr.fam th.f{position:relative;padding:3px 2px;font-size:12px;word-break:normal;overflow-wrap:normal;hyphens:manual;line-height:1.2}
+tr.mat th{word-break:normal;overflow-wrap:break-word}
+tr.mat th{position:relative}
+tr.des td{font-size:12px}
+tr.rem td{font-size:11.5px}
+a.fiche{color:#1a73e8;text-decoration:none;white-space:nowrap;cursor:pointer}
+a.fiche:hover{text-decoration:underline}
+.addm{position:absolute;right:2px;top:50%;transform:translateY(-50%);border:0;background:none;color:#999;cursor:pointer;font-size:12px;line-height:1;padding:1px 2px;opacity:0}
+th.f:hover .addm{opacity:1}.addm:hover{color:#000}
+.x{position:absolute;top:0;right:0;border:0;background:none;color:#999;cursor:pointer;font-size:9px;padding:1px 2px;opacity:0}
+tr.mat th:hover .x{opacity:1}.x:hover{color:#c00}
+[contenteditable]{outline:none;cursor:text}
+[contenteditable]:focus{box-shadow:inset 0 0 0 2px #1a73e8;background:#fff!important}
+.note{font-size:12px;color:#333;margin:6px 0 0 2px;padding:3px 4px;border:1px dashed transparent;border-radius:3px;outline:none}.note:hover{border-color:#bbb;cursor:text}.note:focus{border-color:#888;background:#fafafa}
+.note a{color:#1a73e8;text-decoration:none}.note a:hover{text-decoration:underline}
+.cl{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.ed{position:absolute;top:0;left:0;border:0;background:none;color:#999;cursor:pointer;font-size:11px;padding:1px 3px;opacity:0}
+tr.mat th:hover .ed{opacity:1}.ed:hover{color:#1a73e8}
+.ad.open{height:auto!important;min-height:15px;margin-top:2px;overflow:visible}
+.ad.open:empty::before{content:"désignation…";color:#aaa;font-size:11px}
+.hd{position:absolute;top:0;left:50%;transform:translateX(-50%);cursor:grab;color:#999;font-size:11px;line-height:1;padding:1px 3px;opacity:0;user-select:none}
+tr.mat th:hover .hd{opacity:1}.hd:hover{color:#000}
+th.glisse{opacity:.45}
+th.cible{box-shadow:inset 3px 0 0 #1a73e8,inset -3px 0 0 #1a73e8}
+</style></head><body>
+<div id="hd"><h1>Propriétés des matériaux</h1><span class="u">1 N/mm² = 1 MPa · clic sur une case pour la modifier</span>
+<div class="grp"><input id="nf" placeholder="Nouvelle famille…"><button class="btn" id="bf">＋ Famille</button></div>
+<div class="grp"><button class="btn" id="undo" disabled title="Annuler la dernière modification (Ctrl+Z)">↶ Annuler</button><button class="btn" id="xl">⬇ Excel</button><button class="btn" id="pdf">⬇ PDF</button></div></div>
+<div id="wrap"></div>
+<script>
+(() => {
+  // src/commun/texte.js
+  var ENTITES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var echapper = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITES[c]);
+
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne = { id };
+      for (const k of cles) ligne[k] = table[k][i];
+      return ligne;
+    });
+  }
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var lireSiPermis = (nom) => lireTable(nom).catch((e) => {
+    if (e.refus) return [];
+    throw e;
+  });
+  async function modifier(actions) {
+    try {
+      return (await grist.docApi.applyUserActions(actions))?.retValues ?? [];
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var colonnesConnues = /* @__PURE__ */ new Map();
+  async function colonnesDonnees(table) {
+    if (!colonnesConnues.has(table)) {
+      const [tables, colonnes] = await Promise.all([lireTable("_grist_Tables"), lireTable("_grist_Tables_column")]);
+      const parent2 = tables.find((t) => t.tableId === table)?.id;
+      colonnesConnues.set(table, colonnes.filter((c) => c.parentId === parent2 && !c.isFormula && !c.colId.startsWith("gristHelper_")).map((c) => c.colId));
+    }
+    return colonnesConnues.get(table);
+  }
+  var champsRestaurables = (ligne, colonnes) => Object.fromEntries(colonnes.filter((c) => c in ligne).map((c) => [c, ligne[c]]));
+  function regrouper(charger) {
+    let enCours = null, encore = false;
+    return function lancer() {
+      if (enCours) {
+        encore = true;
+        return enCours;
+      }
+      enCours = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours = null;
+        }
+      })();
+      return enCours;
+    };
+  }
+
+  // src/commun/historique.js
+  function inverser(actions, lireLigne, colonnes = {}) {
+    const inverses = [];
+    for (const [type, table, cible, champs] of actions) {
+      if (type === "AddRecord" || type === "BulkAddRecord") continue;
+      const ids = [].concat(cible);
+      const lignes = ids.map((id) => lireLigne(table, id));
+      if (lignes.some((l) => !l)) return null;
+      if (type === "UpdateRecord" || type === "BulkUpdateRecord") {
+        const avant2 = {};
+        for (const k in champs) avant2[k] = lignes.map((l) => l[k] ?? null);
+        inverses.unshift(["BulkUpdateRecord", table, ids, avant2]);
+      } else if (type === "RemoveRecord" || type === "BulkRemoveRecord") {
+        lignes.forEach((l) => inverses.unshift(["AddRecord", table, l.id, champsRestaurables(l, colonnes[table])]));
+      } else return null;
+    }
+    return inverses;
+  }
+  function creerHistorique(lireLigne, taille = 50) {
+    const pile = [];
+    return {
+      get vide() {
+        return pile.length === 0;
+      },
+      get nombre() {
+        return pile.length;
+      },
+      /** Dernière modification mémorisée, à donner à annuler() pour viser celle-ci même si d'autres ont suivi. */
+      get derniere() {
+        return pile[pile.length - 1] || null;
+      },
+      /** Applique les actions et mémorise de quoi les annuler. En cas d'échec, rien n'est mémorisé. */
+      async executer(actions, libelle2 = "") {
+        const colonnes = {};
+        for (const [type, table] of actions) if (type.endsWith("RemoveRecord")) colonnes[table] = await colonnesDonnees(table);
+        const inverses = inverser(actions, lireLigne, colonnes);
+        const resultats = await modifier(actions);
+        if (inverses) {
+          actions.forEach(([type, table], i) => {
+            if (type === "AddRecord" || type === "BulkAddRecord") inverses.unshift(["BulkRemoveRecord", table, [].concat(resultats[i])]);
+          });
+          pile.push({ inverses, libelle: libelle2 });
+          if (pile.length > taille) pile.shift();
+        }
+        return resultats;
+      },
+      /** Annule une modification et la renvoie ; null s'il n'y a rien à annuler. Si Grist refuse, elle reste annulable. */
+      async annuler(modification = pile[pile.length - 1]) {
+        if (!pile.includes(modification)) return null;
+        await modifier(modification.inverses);
+        const i = pile.indexOf(modification);
+        if (i >= 0) pile.splice(i, 1);
+        return modification;
+      }
+    };
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var STYLE_BOUTON = "background:#fff;color:#1d2433;border:0;border-radius:5px;padding:4px 10px;cursor:pointer;font-weight:600;font-size:13px";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte, duree, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree);
+  }
+  var message = (texte, duree = 4500) => afficher(texte, duree);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+  function proposerAnnulation(texte, annuler2, duree = 12e3) {
+    const b = document.createElement("button");
+    b.textContent = "↶ Annuler";
+    b.style.cssText = STYLE_BOUTON;
+    b.onclick = async () => {
+      bandeau.remove();
+      try {
+        await annuler2();
+      } catch (e) {
+        signaler(e);
+      }
+    };
+    afficher(texte, duree, b);
+  }
+  var texteDe = (el) => el.textContent.replace(/\s+/g, " ").trim();
+  function apresClic(afficher3) {
+    let appuye = false, demande = false;
+    document.addEventListener("pointerdown", () => {
+      appuye = true;
+    }, true);
+    for (const type of ["pointerup", "pointercancel", "dragend"]) document.addEventListener(type, () => setTimeout(() => {
+      appuye = false;
+      if (demande) {
+        demande = false;
+        afficher3();
+      }
+    }, 0), true);
+    return () => {
+      if (appuye) demande = true;
+      else afficher3();
+    };
+  }
+  function telecharger(nom, contenu) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(contenu);
+    a.download = nom;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5e3);
+  }
+  var BALISES = /* @__PURE__ */ new Set(["B", "STRONG", "I", "EM", "U", "BR", "P", "DIV", "SPAN", "A", "UL", "OL", "LI", "SUB", "SUP"]);
+  function nettoyerHtml(html) {
+    const page = new DOMParser().parseFromString(String(html ?? ""), "text/html");
+    page.querySelectorAll("script,style,template,iframe,object,svg,math").forEach((e) => e.remove());
+    for (const e of [...page.body.querySelectorAll("*")]) {
+      if (!BALISES.has(e.tagName)) {
+        e.replaceWith(...e.childNodes);
+        continue;
+      }
+      const adresse = e.tagName === "A" ? e.getAttribute("href") || "" : "";
+      for (const { name } of [...e.attributes]) e.removeAttribute(name);
+      if (!/^https?:\/\//i.test(adresse)) continue;
+      for (const [k, v] of [["href", adresse], ["target", "_blank"], ["rel", "noopener"]]) e.setAttribute(k, v);
+    }
+    return page.body.innerHTML;
+  }
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+
+  // src/commun/ordre.js
+  var redistribuer = (suite) => ({ ids: suite.map((l) => l.id), manualSort: suite.map((l) => l.manualSort).sort((a, b) => a - b) });
+  var replacer = (voisines, ligne, position) => redistribuer([...voisines.slice(0, position), ligne, ...voisines.slice(position)]);
+
+  // src/export/excel.js
+  var TABLE_CRC = Uint32Array.from({ length: 256 }, (_, n) => {
+    for (let k = 0; k < 8; k++) n = n & 1 ? 3988292384 ^ n >>> 1 : n >>> 1;
+    return n;
+  });
+  function crc32(octets) {
+    let c = 4294967295;
+    for (const o of octets) c = TABLE_CRC[(c ^ o) & 255] ^ c >>> 8;
+    return (c ^ 4294967295) >>> 0;
+  }
+  function entete(taille, champs) {
+    const vue = new DataView(new ArrayBuffer(taille));
+    for (const [position, octets, valeur] of champs) vue[octets === 4 ? "setUint32" : "setUint16"](position, valeur, true);
+    return new Uint8Array(vue.buffer);
+  }
+  function zip(fichiers) {
+    const enc = new TextEncoder(), corps = [], index = [];
+    let position = 0, tailleIndex = 0;
+    for (const [nom, texte] of fichiers) {
+      const n = enc.encode(nom), d = enc.encode(texte), crc = crc32(d);
+      corps.push(entete(30, [[0, 4, 67324752], [4, 2, 20], [6, 2, 2048], [14, 4, crc], [18, 4, d.length], [22, 4, d.length], [26, 2, n.length]]), n, d);
+      index.push(entete(46, [
+        [0, 4, 33639248],
+        [4, 2, 20],
+        [6, 2, 20],
+        [8, 2, 2048],
+        [16, 4, crc],
+        [20, 4, d.length],
+        [24, 4, d.length],
+        [28, 2, n.length],
+        [42, 4, position]
+      ]), n);
+      position += 30 + n.length + d.length;
+      tailleIndex += 46 + n.length;
+    }
+    const fin = entete(22, [[0, 4, 101010256], [8, 2, fichiers.length], [10, 2, fichiers.length], [12, 4, tailleIndex], [16, 4, position]]);
+    return new Blob([...corps, ...index, fin], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+  function reference(ligne, colonne) {
+    let lettres = "";
+    for (let c = colonne + 1; c > 0; c = Math.floor((c - 1) / 26)) lettres = String.fromCharCode(65 + (c - 1) % 26) + lettres;
+    return lettres + (ligne + 1);
+  }
+  var XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  var NS = "http://schemas.openxmlformats.org/";
+  var ALIGNEMENTS = {
+    c: '<alignment horizontal="center" vertical="center" wrapText="1"/>',
+    r: '<alignment horizontal="right" vertical="top"/>'
+  };
+  function creerStyles() {
+    const fonds = [], styles = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>', '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" applyFont="1"/>'];
+    return {
+      numero(c) {
+        if (c?.fill && !fonds.includes(c.fill)) fonds.push(c.fill);
+        const police = c?.b ? 1 : c?.it ? 3 : 0, fond = c?.fill ? 2 + fonds.indexOf(c.fill) : 0, format = c?.n !== void 0 ? 164 : 0;
+        const xf = `<xf numFmtId="${format}" fontId="${police}" fillId="${fond}" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">` + (ALIGNEMENTS[c?.al] || '<alignment vertical="top" wrapText="1"/>') + "<\/xf>";
+        const i = styles.indexOf(xf);
+        return i >= 0 ? i : styles.push(xf) - 1;
+      },
+      xml() {
+        const trait = (c) => `<${c} style="thin"><color rgb="FFBFBFBF"/><\/${c}>`;
+        return `${XML}<styleSheet xmlns="${NS}spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;;[Red]\\-#,##0.00\\ &quot;€&quot;"/><\/numFmts><fonts count="4"><font><sz val="10"/><name val="Arial"/><\/font><font><b/><sz val="10"/><name val="Arial"/><\/font><font><b/><sz val="14"/><name val="Arial"/><\/font><font><i/><sz val="10"/><color rgb="FF666666"/><name val="Arial"/><\/font><\/fonts><fills count="${2 + fonds.length}"><fill><patternFill patternType="none"/><\/fill><fill><patternFill patternType="gray125"/><\/fill>` + fonds.map((f) => `<fill><patternFill patternType="solid"><fgColor rgb="FF${f.slice(1)}"/><bgColor indexed="64"/><\/patternFill><\/fill>`).join("") + `<\/fills><borders count="2"><border/><border>${["left", "right", "top", "bottom"].map(trait).join("")}<\/border><\/borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><\/cellStyleXfs><cellXfs count="${styles.length}">${styles.join("")}<\/cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/><\/cellStyles><\/styleSheet>`;
+      }
+    };
+  }
+  var DECALAGE = 2;
+  function feuille(m, styles) {
+    const fusions = [], couvertes = /* @__PURE__ */ new Map();
+    m.grid.forEach((ligne, l) => ligne.forEach((c, k) => {
+      if (!c || !(c.rs > 1 || c.cs > 1)) return;
+      const bas = l + (c.rs || 1) - 1, droite = k + (c.cs || 1) - 1;
+      fusions.push(`${reference(l + DECALAGE, k)}:${reference(bas + DECALAGE, droite)}`);
+      for (let a = l; a <= bas; a++) for (let b = k; b <= droite; b++) if (a !== l || b !== k) couvertes.set(`${a},${b}`, c);
+    }));
+    const formule = (c, l, k) => {
+      const haut = m.nhead + DECALAGE;
+      if (c.k === "sum" && m.nlines) return `SUM(${reference(haut, k)}:${reference(haut + m.nlines - 1, k)})`;
+      if (c.k === "diff" && m.grid[l - 2][k]?.n != null) return `${reference(l - 2 + DECALAGE, k)}-${reference(l - 1 + DECALAGE, k)}`;
+      return c.fx || null;
+    };
+    const uneCase = (l, k) => {
+      const c = m.grid[l][k], debut = `<c r="${reference(l + DECALAGE, k)}" s="${styles.numero(c || couvertes.get(`${l},${k}`))}"`;
+      if (c?.n != null) {
+        const f = formule(c, l, k);
+        return `${debut}>${f ? `<f>${echapper(f)}<\/f>` : ""}<v>${c.n}<\/v><\/c>`;
+      }
+      return c?.t ? `${debut} t="inlineStr"><is><t xml:space="preserve">${echapper(c.t)}<\/t><\/is><\/c>` : `${debut}/>`;
+    };
+    const lignes = m.grid.map((_, l) => `<row r="${l + DECALAGE + 1}">${Array.from({ length: m.NC }, (_2, k) => uneCase(l, k)).join("")}<\/row>`);
+    return `${XML}<worksheet xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${NS}officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/><\/sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><\/sheetView><\/sheetViews><cols>${m.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}<\/cols><sheetData><row r="1" ht="22" customHeight="1"><c r="A1" t="inlineStr" s="1"><is><t>${echapper(m.titre)}<\/t><\/is><\/c><\/row>${lignes.join("")}<\/sheetData>` + (fusions.length ? `<mergeCells count="${fusions.length}">${fusions.map((f) => `<mergeCell ref="${f}"/>`).join("")}<\/mergeCells>` : "") + `<printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="${m.NC > 9 ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="1"/><headerFooter><oddFooter>&amp;L${echapper(m.titre)}&amp;RExport du ${(/* @__PURE__ */ new Date()).toLocaleDateString("fr-FR")}<\/oddFooter><\/headerFooter><\/worksheet>`;
+  }
+  function fichierExcel(m) {
+    const styles = creerStyles(), xmlFeuille = feuille(m, styles), nom = echapper(m.titre.replace(/[\\/?*[\]:]/g, " ").slice(0, 31));
+    const type = (partie, t) => `<Override PartName="/xl/${partie}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.${t}+xml"/>`;
+    const relations = (liste) => `${XML}<Relationships xmlns="${NS}package/2006/relationships">` + liste.map(([t, cible], i) => `<Relationship Id="rId${i + 1}" Type="${NS}officeDocument/2006/relationships/${t}" Target="${cible}"/>`).join("") + "<\/Relationships>";
+    return zip([
+      ["[Content_Types].xml", `${XML}<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${type("workbook", "sheet.main")}${type("worksheets/sheet1", "worksheet")}${type("styles", "styles")}<\/Types>`],
+      ["_rels/.rels", relations([["officeDocument", "xl/workbook.xml"]])],
+      ["xl/workbook.xml", `${XML}<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${NS}officeDocument/2006/relationships"><sheets><sheet name="${nom}" sheetId="1" r:id="rId1"/><\/sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'${nom.replace(/&#39;/g, "''")}'!$3:$4<\/definedName><\/definedNames><\/workbook>`],
+      ["xl/_rels/workbook.xml.rels", relations([["worksheet", "worksheets/sheet1.xml"], ["styles", "styles.xml"]])],
+      ["xl/styles.xml", styles.xml()],
+      ["xl/worksheets/sheet1.xml", xmlFeuille]
+    ]);
+  }
+
+  // src/widgets/materiaux/impression.css
+  var impression_default = "@page{size:A4 landscape;margin:8mm}\n*{box-sizing:border-box}\nbody{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:7.6pt;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}\nsection{break-after:page}section:last-child{break-after:auto}\nh1{font-size:12pt;margin:0 0 4mm}h1 span{font-size:8pt;font-weight:normal;color:#555;margin-left:8px}\ntable{width:100%;border-collapse:collapse;table-layout:fixed;border:1.5pt solid #000}col.cp{width:34mm}\ntd,th{border-bottom:.5pt solid #000;padding:1.5pt 2pt;text-align:center;vertical-align:middle;font-weight:normal;word-break:normal;overflow-wrap:break-word;hyphens:auto;line-height:1.2;font-size:7pt}\ntd.p{font-size:7.2pt}.p{text-align:left;border-right:1.5pt solid #000}.u{color:#444}.s{border-left:1.2pt solid #000}.g{background:#e3e3e3}\ntr.fam th{font-weight:bold;font-size:8pt}tr.mat th{font-size:8pt}.ad{font-size:6.8pt;color:#333}tr.rem td{font-size:6.6pt}\n.renv{margin-top:2mm;font-size:6.6pt;line-height:1.35;columns:2;column-gap:8mm}\na{color:#1a5fb4;text-decoration:none}.note{margin-top:3mm;font-size:7.4pt;line-height:1.3}\n";
+
+  // src/widgets/materiaux/proprietes.js
+  var PROPRIETES = [
+    { colonne: "Fusion_C", nom: "Température de fusion", unite: "°C" },
+    { colonne: "Tg_C", nom: "Température de transition vitreuse (Tg)", unite: "°C", facultative: true },
+    { colonne: "Temperature_utilisation_C", nom: "Température d'utilisation mécanique", unite: "°C" },
+    { colonne: "Masse_volumique", nom: "Masse volumique", unite: "g/cm³" },
+    { colonne: "Rm_MPa", nom: "Résistance à la rupture Rm", unite: "N/mm²" },
+    { colonne: "Re_MPa", nom: "Limite d'élasticité Rp0,2 (Re)", unite: "N/mm²" },
+    { colonne: "Module_E_MPa", nom: "Module d'élasticité", unite: "N/mm²" },
+    { colonne: "Dilatation", nom: "Coefficient de dilatation 20-90 °C", unite: "10⁻⁶/K" },
+    { colonne: "Conductivite", nom: "Conductivité thermique", unite: "W/m·K" },
+    { colonne: "Allongement_pct", nom: "Allongement A (ductilité)", unite: "%" },
+    { colonne: "Temp_buse", nom: "Température de buse (impression)", unite: "°C", facultative: true },
+    { colonne: "Temp_chambre", nom: "Température de chambre (impression)", unite: "°C", facultative: true },
+    { colonne: "Temp_plateau", nom: "Température de plateau (impression)", unite: "°C", facultative: true },
+    { colonne: "Remarque", nom: "Remarque", unite: "" }
+  ];
+  var LARGEUR_MAX = 17;
+  var NOUVEAU_TABLEAU = ["Superalliage (réfractaire)", "Plastique", "Plastiques"];
+  var familleDe = (m) => m.Famille || "(sans famille)";
+  var libelle = (p) => p.nom + (p.unite ? ` (${p.unite})` : "");
+  var proprietesDe = (materiaux2) => PROPRIETES.filter((p) => !p.facultative || materiaux2.some((m) => m[p.colonne]));
+  function regrouperFamilles(materiaux2) {
+    const familles = /* @__PURE__ */ new Map();
+    for (const m of [...materiaux2].sort(parOrdre)) {
+      if (!familles.has(familleDe(m))) familles.set(familleDe(m), { nom: familleDe(m), materiaux: [] });
+      familles.get(familleDe(m)).materiaux.push(m);
+    }
+    return [...familles.values()];
+  }
+  function decouper(materiaux2) {
+    const tableaux = [];
+    let largeur = Infinity;
+    for (const f of regrouperFamilles(materiaux2)) {
+      if (largeur + f.materiaux.length > LARGEUR_MAX || NOUVEAU_TABLEAU.includes(f.nom)) {
+        tableaux.push([]);
+        largeur = 0;
+      }
+      tableaux.at(-1).push(f);
+      largeur += f.materiaux.length;
+    }
+    return tableaux.map((familles) => ({
+      familles,
+      materiaux: familles.flatMap((f) => f.materiaux),
+      separes: new Set(familles.slice(1).map((f) => f.materiaux[0].id))
+    }));
+  }
+  function lireRemarque(v) {
+    const brut = String(v ?? ""), adresse = /\s*—?\s*(?:Fiche\s*:\s*)?(https?:\/\/\S+)/, m = brut.match(adresse);
+    return { texte: brut.replace(adresse, "").trim(), lien: m ? m[1] : "" };
+  }
+  var ecrireRemarque = ({ texte, lien }) => [texte, lien && "Fiche : " + lien].filter(Boolean).join(" — ");
+
+  // src/widgets/materiaux/exports.js
+  var TITRE = "Propriétés des matériaux";
+  var nomFichier = () => "Proprietes_materiaux_" + (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  function modeleExcel(tableaux) {
+    const NC = 1 + Math.max(1, ...tableaux.map((t) => t.materiaux.length)), grid = [];
+    const texte = (t, plus) => ({ t: String(t ?? ""), ...plus });
+    const vide = () => Array(NC).fill(null);
+    tableaux.forEach((t, rang) => {
+      if (rang) grid.push(vide());
+      const familles = vide();
+      familles[0] = texte("");
+      let k = 1;
+      for (const f of t.familles) {
+        familles[k] = texte(f.nom, { al: "c", cs: f.materiaux.length });
+        k += f.materiaux.length;
+      }
+      grid.push(familles);
+      const ligne = (titre, colonne, plus) => {
+        const l = vide();
+        l[0] = titre;
+        t.materiaux.forEach((m, i) => {
+          l[1 + i] = texte(m[colonne], { al: "c", ...i % 2 ? {} : { fill: "#EDEDED" }, ...plus });
+        });
+        grid.push(l);
+      };
+      ligne(texte("Propriétés", { w: 1, rs: 2 }), "Materiau");
+      ligne(null, "Autre_designation");
+      for (const p of proprietesDe(t.materiaux)) ligne(texte(libelle(p).replace("⁻⁶", "-6"), { w: 1 }), p.colonne, p.colonne === "Remarque" ? { w: 1 } : {});
+    });
+    return { titre: `${TITRE} (1 N/mm² = 1 MPa)`, grid, NC, nhead: 2, nlines: 0, widths: [32, ...Array(NC - 1).fill(13)] };
+  }
+  function pageImprimee(t, notes2) {
+    const renvois = [];
+    const remarque = (m) => {
+      const { texte, lien } = lireRemarque(m.Remarque), fiche = lien ? `<a href="${echapper(lien)}">Fiche<\/a>` : "";
+      if (!texte) return fiche;
+      renvois.push(`<b>(${renvois.length + 1})<\/b> ${echapper(m.Materiau)} : ${echapper(texte)}${fiche && " — " + fiche}`);
+      return `(${renvois.length})${fiche && "<br>" + fiche}`;
+    };
+    const cases = (balise, contenu) => t.materiaux.map((m, i) => `<${balise} class="${i % 2 ? "" : "g"}${t.separes.has(m.id) ? " s" : ""}">${contenu(m)}<\/${balise}>`).join("");
+    const lignes = proprietesDe(t.materiaux).map((p) => `<tr class="${p.colonne === "Remarque" ? "rem" : ""}"><td class="p">${echapper(p.nom)}${p.unite && ` <span class="u">(${echapper(p.unite)})<\/span>`}<\/td>${cases("td", (m) => p.colonne === "Remarque" ? remarque(m) : echapper(m[p.colonne]))}<\/tr>`).join("");
+    return `<section><h1>${TITRE} <span>1 N/mm² = 1 MPa · ${(/* @__PURE__ */ new Date()).toLocaleDateString("fr-FR")}<\/span><\/h1>
+    <table><colgroup><col class="cp">${"<col>".repeat(t.materiaux.length)}<\/colgroup>
+    <tr class="fam"><th class="p"><\/th>${t.familles.map((f, i) => `<th colspan="${f.materiaux.length}"${i ? ' class="s"' : ""}>${echapper(f.nom)}<\/th>`).join("")}<\/tr>
+    <tr class="mat"><th class="p">Propriétés<\/th>${cases("th", (m) => `<b>${echapper(m.Materiau)}<\/b>${m.Autre_designation ? `<div class="ad">${echapper(m.Autre_designation)}<\/div>` : ""}`)}<\/tr>
+    ${lignes}<\/table>${renvois.length ? `<div class="renv">${renvois.join("<br>")}<\/div>` : ""}
+    ${notes2(t).map((n) => `<div class="note">${n}<\/div>`).join("")}<\/section>`;
+  }
+  function imprimer(tableaux, notes2) {
+    const cadre = document.createElement("iframe");
+    cadre.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+    cadre.srcdoc = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${nomFichier()}<\/title><style>${impression_default}<\/style><\/head><body>${tableaux.map((t) => pageImprimee(t, notes2)).join("")}<\/body><\/html>`;
+    cadre.onload = () => {
+      cadre.contentWindow.focus();
+      cadre.contentWindow.print();
+      setTimeout(() => cadre.remove(), 6e4);
+    };
+    document.body.append(cadre);
+  }
+
+  // src/widgets/materiaux/notes.js
+  var NOTES = [
+    { cle: "aciers", familles: /^acier/i, texte: `Aciers : la <b>trempe + revenu<\/b> change fortement Rm et Re (42 CD 4 : valeurs brut de livraison dans le tableau, valeurs traitées en remarque). <a href="https://fr.wikipedia.org/wiki/Traitement_thermique">Qu'est-ce qu'une trempe et un revenu ? ↗<\/a>` },
+    { cle: "fdm", familles: /FDM|filament|impression 3D/i, texte: `Impression 3D (FDM) : les pièces sont <b>anisotropes<\/b>. La <b>résistance Rm et l'allongement<\/b> chutent quand la pièce est sollicitée dans le sens de l'empilement des couches (Z).` }
+  ];
+  var notesDe = (tableau) => NOTES.filter((n) => tableau.familles.some((f) => n.familles.test(f.nom)));
+
+  // src/widgets/materiaux/main.js
+  var TABLE = "Proprietes_materiaux";
+  var TABLE_NOTES = "Notes_materiaux";
+  var NOUVEAU = "Nouveau matériau";
+  var materiaux = [];
+  var notes = [];
+  var materiau = (id) => materiaux.find((m) => m.id === Number(id));
+  var historique = creerHistorique((table, id) => (table === TABLE ? materiaux : notes).find((l) => l.id === id), 100);
+  var texteNote = (n) => nettoyerHtml(notes.find((l) => l.Cle === n.cle)?.Texte || n.texte);
+  function htmlRemarque(v) {
+    const { texte, lien } = lireRemarque(v);
+    return (texte && `<div class="cl" title="${echapper(texte)}">${echapper(texte)}<\/div>`) + (lien && `<a class="fiche" href="${echapper(lien)}" target="_blank" rel="noopener" contenteditable="false" title="Ouvrir la fiche">Fiche ↗<\/a>`);
+  }
+  function htmlTableau(t) {
+    const classe = (m, i) => (i % 2 ? "" : " g") + (t.separes.has(m.id) ? " s" : "");
+    const champ = (m, colonne) => `contenteditable="true" data-id="${m.id}" data-c="${colonne}"`;
+    const familles = t.familles.map((f, i) => `<th class="f${i ? " s" : ""}" colspan="${f.materiaux.length}">
+    <span contenteditable="true" data-fam="${echapper(f.nom)}">${echapper(f.nom)}<\/span>
+    <button class="addm" data-addf="${echapper(f.nom)}" title="Ajouter un matériau à « ${echapper(f.nom)} »">＋<\/button><\/th>`).join("");
+    const entetes = t.materiaux.map((m, i) => `<th class="m${classe(m, i)}" data-mid="${m.id}">
+    <span class="hd" draggable="true" title="Glisser pour déplacer ce matériau dans sa famille">⠿<\/span>
+    <span ${champ(m, "Materiau")}>${echapper(m.Materiau)}<\/span><div class="ad" ${champ(m, "Autre_designation")}>${echapper(m.Autre_designation)}<\/div>
+    <button class="ed" title="Ajouter ou modifier la désignation (commerciale…)">✎<\/button>
+    <button class="x" data-del="${m.id}" title="Supprimer ce matériau">✕<\/button><\/th>`).join("");
+    const lignes = proprietesDe(t.materiaux).map(({ colonne, ...p }) => {
+      const remarque = colonne === "Remarque";
+      return `<tr${remarque ? ' class="rem"' : ""}><td class="prop">${echapper(libelle(p))}<\/td>${t.materiaux.map((m, i) => `<td class="${classe(m, i)}" ${champ(m, colonne)}>${remarque ? htmlRemarque(m.Remarque) : echapper(m[colonne])}<\/td>`).join("")}<\/tr>`;
+    }).join("");
+    return `<div class="blk"><table><tr class="fam"><th class="prop"><\/th>${familles}<\/tr>
+    <tr class="mat"><th class="prop">Propriétés<\/th>${entetes}<\/tr>${lignes}<\/table>
+    ${notesDe(t).map((n) => `<div class="note" contenteditable="true" data-note="${n.cle}" title="Clic pour modifier le texte">${texteNote(n)}<\/div>`).join("")}<\/div>`;
+  }
+  var afficher2 = apresClic(() => {
+    $("undo").disabled = historique.vide;
+    $("undo").textContent = "↶ Annuler" + (historique.vide ? "" : ` (${historique.nombre})`);
+    if (document.activeElement?.isContentEditable) return;
+    $("wrap").innerHTML = decouper(materiaux).map(htmlTableau).join("") || '<p style="color:#666">Aucun matériau : créez une famille avec le champ en haut.<\/p>';
+  });
+  var recharger = regrouper(async () => {
+    try {
+      [materiaux, notes] = await Promise.all([lireTable(TABLE), lireSiPermis(TABLE_NOTES)]);
+    } catch (e) {
+      signaler(e);
+    }
+    afficher2();
+  });
+  async function agir(actions, libelleAction, confirmation) {
+    let resultats = null;
+    try {
+      resultats = await historique.executer(actions, libelleAction);
+      message(confirmation, 2500);
+    } catch (e) {
+      signaler(e);
+    }
+    await recharger();
+    return resultats;
+  }
+  async function annuler(modification) {
+    try {
+      const faite = await historique.annuler(modification);
+      if (faite) message("↶ Annulé : " + faite.libelle, 2500);
+    } catch (e) {
+      signaler(e);
+    }
+    await recharger();
+  }
+  function ajouterMateriau(famille) {
+    const voisins = materiaux.filter((m) => familleDe(m) === famille), dernier = voisins.at(-1);
+    const champs = { Famille: famille, Materiau: NOUVEAU }, suivant = dernier && materiaux[materiaux.indexOf(dernier) + 1];
+    if (suivant) champs.manualSort = (dernier.manualSort + suivant.manualSort) / 2;
+    return agir([["AddRecord", TABLE, null, champs]], "ajout d'un matériau", `✓ Matériau ajouté : cliquez sur « ${NOUVEAU} » pour le renommer`);
+  }
+  async function supprimerMateriau(m) {
+    if (await agir([["RemoveRecord", TABLE, m.id]], `suppression de « ${m.Materiau} »`, "Matériau supprimé")) {
+      const modification = historique.derniere;
+      proposerAnnulation(`« ${m.Materiau} » supprimé`, () => annuler(modification));
+    }
+  }
+  async function ajouterFamille() {
+    const nom = $("nf").value.trim();
+    if (!nom) return;
+    if (materiaux.some((m) => m.Famille === nom)) {
+      message(`« ${nom} » existe déjà.`);
+      return;
+    }
+    if (await agir([["AddRecord", TABLE, null, { Famille: nom, Materiau: NOUVEAU }]], `ajout de la famille « ${nom} »`, "✓ Famille ajoutée en fin de tableau")) $("nf").value = "";
+  }
+  $("bf").onclick = ajouterFamille;
+  $("nf").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") ajouterFamille();
+  });
+  $("undo").onclick = () => annuler();
+  $("xl").onclick = () => {
+    try {
+      telecharger(nomFichier() + ".xlsx", fichierExcel(modeleExcel(decouper(materiaux))));
+      message("⬇ Export Excel téléchargé");
+    } catch (e) {
+      signaler(e);
+    }
+  };
+  $("pdf").onclick = () => imprimer(decouper(materiaux), (t) => notesDe(t).map(texteNote));
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("button");
+    if (b?.dataset.addf != null) ajouterMateriau(b.dataset.addf);
+    else if (b?.dataset.del) supprimerMateriau(materiau(b.dataset.del));
+    else if (b?.classList.contains("ed")) {
+      const designation = b.closest("th").querySelector(".ad");
+      designation.classList.add("open");
+      designation.focus();
+    }
+  });
+  document.addEventListener("mousedown", (e) => {
+    const a = e.target.closest?.("a.fiche, .note a");
+    if (!a?.href) return;
+    e.preventDefault();
+    window.open(a.href, "_blank", "noopener");
+  }, true);
+  document.addEventListener("click", (e) => {
+    if (e.target.closest?.("a.fiche, .note a")) e.preventDefault();
+  }, true);
+  var avant = null;
+  document.addEventListener("focusin", (e) => {
+    const el = e.target;
+    if (!el.isContentEditable) return;
+    if (el.dataset.c === "Remarque") el.textContent = lireRemarque(materiau(el.dataset.id)?.Remarque).texte;
+    avant = el.dataset.note ? el.innerHTML : texteDe(el);
+  });
+  document.addEventListener("keydown", (e) => {
+    const el = e.target;
+    if (!el.isContentEditable) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && el.tagName !== "INPUT") {
+        e.preventDefault();
+        annuler();
+      }
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (el.dataset.note) document.execCommand("insertLineBreak");
+      else el.blur();
+    } else if (e.key === "Escape") {
+      if (el.dataset.note) el.innerHTML = avant;
+      else el.textContent = avant;
+      el.blur();
+    }
+  });
+  document.addEventListener("focusout", (e) => {
+    const el = e.target;
+    if (!el.isContentEditable) return;
+    const valeur = el.dataset.note ? el.innerHTML : texteDe(el);
+    if (valeur === avant || el.dataset.fam != null && !valeur) {
+      setTimeout(afficher2, 0);
+      return;
+    }
+    if (el.dataset.note) enregistrerNote(el.dataset.note, nettoyerHtml(valeur).trim());
+    else if (el.dataset.fam != null) renommerFamille(el.dataset.fam, valeur);
+    else {
+      const m = materiau(el.dataset.id), colonne = el.dataset.c;
+      if (!m) {
+        recharger();
+        return;
+      }
+      const saisie = lireRemarque(valeur);
+      const v = colonne === "Remarque" ? ecrireRemarque({ ...saisie, lien: saisie.lien || lireRemarque(m.Remarque).lien }) : valeur;
+      agir([["UpdateRecord", TABLE, m.id, { [colonne]: v }]], `modification de « ${m.Materiau} »`, "✓ Enregistré");
+    }
+  });
+  function renommerFamille(ancien, nom) {
+    const ids = materiaux.filter((m) => familleDe(m) === ancien).map((m) => m.id);
+    agir([["BulkUpdateRecord", TABLE, ids, { Famille: ids.map(() => nom) }]], `renommage de « ${ancien} »`, "✓ Famille renommée");
+  }
+  function enregistrerNote(cle, Texte) {
+    const ligne = notes.find((n) => n.Cle === cle);
+    agir([ligne ? ["UpdateRecord", TABLE_NOTES, ligne.id, { Texte }] : ["AddRecord", TABLE_NOTES, null, { Cle: cle, Texte }]], "note", "✓ Note enregistrée");
+  }
+  var glisse = null;
+  var cibleSous = (e) => {
+    const th = e.target.closest?.("th[data-mid]"), m = th && materiau(th.dataset.mid);
+    return m && m !== glisse && familleDe(m) === familleDe(glisse) ? { th, m } : null;
+  };
+  var nettoyer = () => document.querySelectorAll("th.cible,th.glisse").forEach((x) => x.classList.remove("cible", "glisse"));
+  document.addEventListener("dragstart", (e) => {
+    if (!e.target.classList?.contains("hd")) return;
+    const th = e.target.closest("th");
+    glisse = materiau(th.dataset.mid);
+    e.dataTransfer.setData("text/plain", glisse.Materiau);
+    e.dataTransfer.effectAllowed = "move";
+    th.classList.add("glisse");
+  });
+  document.addEventListener("dragover", (e) => {
+    if (!glisse) return;
+    document.querySelectorAll("th.cible").forEach((x) => x.classList.remove("cible"));
+    const cible = cibleSous(e);
+    if (cible) {
+      e.preventDefault();
+      cible.th.classList.add("cible");
+    }
+  });
+  document.addEventListener("drop", (e) => {
+    const cible = glisse && cibleSous(e), m = glisse;
+    if (!cible) return;
+    e.preventDefault();
+    const famille = regrouperFamilles(materiaux).find((f) => f.nom === familleDe(m)).materiaux, position = famille.indexOf(cible.m);
+    const { ids, manualSort } = replacer(famille.filter((x) => x !== m), m, position);
+    agir([["BulkUpdateRecord", TABLE, ids, { manualSort }]], `déplacement de « ${m.Materiau} »`, `✓ « ${m.Materiau} » déplacé`);
+  });
+  document.addEventListener("dragend", () => {
+    glisse = null;
+    nettoyer();
+  });
+  grist.ready({ requiredAccess: "full" });
+  grist.onRecords(recharger);
+  recharger();
+})();
+</script>
+</body></html>

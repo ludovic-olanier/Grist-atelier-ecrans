@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Crédits UAR</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#262633;margin:0;padding:8px 12px;background:#fff}
+table{border-collapse:collapse;width:100%;margin-bottom:4px}
+th,td{border:1px solid #e0e0e0;padding:2px 5px;line-height:18px;vertical-align:top}
+th{background:#f7f7f7;color:#262633;font-weight:normal;text-align:center;border-color:#d9d9d9}
+th.t2{background:#fbfbfb;color:#555}
+h2{font-size:14px;font-weight:600;color:#262633;margin:16px 0 6px}
+button{border:1px solid #d9d9d9;border-radius:3px;background:#fff;color:#262633;padding:3px 9px;cursor:pointer;font-size:12px;margin:2px 6px 0 0;font-family:inherit}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:#16b378;border-color:#16b378;color:#fff}
+.aide{color:#929299;font-size:12px}
+.bar{position:sticky;top:0;background:#fff;padding:4px 0 8px;z-index:2;display:flex;gap:6px;flex-wrap:wrap;align-items:center;border-bottom:1px solid #eee}
+.chip{border:1px solid #d9d9d9;border-radius:3px;padding:2px 9px;cursor:pointer;background:#fff;font-size:12px}
+.chip.on{background:#262633;color:#fff;border-color:#262633}
+td.m{text-align:right;white-space:nowrap}
+td.e{color:#555;white-space:nowrap}
+td.fa{color:#777;font-style:italic}
+tr.bud td{background:#f4f9ff;font-weight:600}
+tr.tot td{background:#f7f7f7;font-weight:600}
+tr.reste td{background:#fffaeb;font-weight:600}
+td[data-f="Nature"]{min-width:240px}
+.wrap{overflow-x:auto}
+.ed{cursor:text}
+td.ed:hover{box-shadow:inset 0 0 0 1px #16b378}
+.ed:focus{outline:none;background:#fffbe6 !important;box-shadow:inset 0 0 0 2px #16b378}
+td.fx{position:relative}
+td.fx:after{content:"ƒ";position:absolute;left:3px;top:2px;font-size:10px;color:#16b378}
+td.fx:focus:after{content:""}
+td.x,td.x0{width:16px;text-align:center;color:#d0021b;cursor:pointer;border:none;background:#fff !important;opacity:.35;padding:2px}
+tr:hover td.x{opacity:1}
+td.x:hover{background:#fdecea !important}
+.neg{color:#d0021b}
+.delenv{color:#d0021b;cursor:pointer;opacity:.35;font-size:11px;margin-left:4px}
+th:hover .delenv{opacity:1}
+#fe{width:100%;margin-top:6px;padding:8px;border:1px solid #d9d9d9;border-radius:4px;background:#fafafa}
+#fe table{width:auto} #fe td{border:none;padding:2px 6px} #fe input{font-family:inherit;font-size:13px;padding:3px 5px;border:1px solid #d9d9d9;border-radius:3px}
+td.h{width:12px;text-align:center;color:#b0b0b8;cursor:grab;border:none;background:#fff !important;padding:2px 1px;user-select:none;opacity:.5}
+tr:hover td.h{opacity:1;color:#16b378}
+td.h:active{cursor:grabbing}
+tr.drag td{opacity:.35}
+tr.ovt td{box-shadow:inset 0 3px 0 #16b378}
+tr.ovb td{box-shadow:inset 0 -3px 0 #16b378}
+tr.reste td.alo{background:#fff1d6 !important;color:#b54708}
+tr.reste td.alr{background:#fde4e2 !important;color:#d0021b}
+thead th{vertical-align:middle}
+th.t2{white-space:nowrap}
+.exp{margin-left:12px;font-weight:normal}
+.exp button{margin:0 6px 0 0;padding:1px 8px}
+
+/* Numéro d'offre cliquable : affiche le devis */
+body.devis td[data-f="Offre"]:not(:empty):not(:focus){color:#1570ef;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+table td.e{text-align:center}
+.aide .alo{background:#fff1d6;color:#b54708;padding:0 4px}.aide .alr{background:#fde4e2;color:#d0021b;padding:0 4px}
+#undo{font-size:15px;padding:1px 9px}
+#rech{font:inherit;font-size:12px;padding:3px 8px;border:1px solid #d9d9d9;border-radius:3px;width:230px}#rech:focus{outline:none;border-color:#16b378}
+#memoBox{margin:8px 0 10px;display:flex;gap:12px;flex-wrap:nowrap;align-items:flex-start;max-width:900px}.memoC{flex:1 1 0;min-width:0}@media(max-width:520px){#memoBox{flex-wrap:wrap}.memoC{flex-basis:100%}}textarea.memo{box-sizing:border-box}.memoT{font-size:12px;color:#666;margin-bottom:3px}.memoSt{color:#16b378;margin-left:6px}textarea.memo{width:100%;min-height:44px;resize:vertical;font:inherit;font-size:13px;padding:6px 8px;border-radius:4px;outline:none;line-height:1.35}textarea.memo.jaune{border:1px solid #e6d98a;background:#fffbe6}textarea.memo.jaune:focus{border-color:#d4b800}textarea.memo.bleu{border:1px solid #8fdcd6;background:#e6f9f7}textarea.memo.bleu:focus{border-color:#2bb3a8}
+td.btot{font-weight:700;white-space:nowrap;text-align:right}
+th.x0{background:#fff;border:none}
+</style></head><body>
+<div class="bar">
+  <span id="annees"></span><input id="rech" type="search" placeholder="🔍 Rechercher (fournisseur, n°, offre…)" autocomplete="off">
+  <button id="undo" title="Annuler la dernière modification (Ctrl+Z)">↶</button><button id="ny">＋ Nouvelle année / enveloppe</button>
+  <span class="aide">Cliquez sur une cellule pour la modifier, Entrée pour valider. Reste disponible : <span class="alo">orange</span> sous 10 % du budget, <span class="alr">rouge</span> si dépassé. ƒ = montant calculé par une formule : cliquez dessus pour la voir ou la modifier (ex. =1650*4).</span>
+  <form id="fe" hidden></form>
+</div>
+<div id="memoBox">
+  <div class="memoC"><div class="memoT">📝 Post-it <span class="memoSt"></span></div><textarea class="memo jaune" data-k="credits" placeholder="Note libre (enregistrée automatiquement)…"></textarea></div>
+  <div class="memoC"><div class="memoT">📝 Post-it <span class="memoSt"></span></div><textarea class="memo bleu" data-k="credits2" placeholder="Note libre (enregistrée automatiquement)…"></textarea></div>
+</div>
+<div id="root">Chargement…</div>
+<script>
+(() => {
+  // src/commun/texte.js
+  var ENTITES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var echapper = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITES[c]);
+  var sansAccents = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  var euros = (v) => v == null || v === "" ? "" : Number(v).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne = { id };
+      for (const k of cles) ligne[k] = table[k][i];
+      return ligne;
+    });
+  }
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var lireSiPermis = (nom) => lireTable(nom).catch((e) => {
+    if (e.refus) return [];
+    throw e;
+  });
+  var lireReglages = async () => Object.fromEntries((await lireSiPermis("Reglages")).map((l) => [l.Cle, String(l.Valeur || "")]));
+  async function modifier(actions) {
+    try {
+      return (await grist.docApi.applyUserActions(actions))?.retValues ?? [];
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var ajouter = async (table, champs) => (await modifier([["AddRecord", table, null, champs]]))[0];
+  var mettreAJour = (table, id, champs) => modifier([["UpdateRecord", table, id, champs]]);
+  var colonnesConnues = /* @__PURE__ */ new Map();
+  async function colonnesDonnees(table) {
+    if (!colonnesConnues.has(table)) {
+      const [tables, colonnes] = await Promise.all([lireTable("_grist_Tables"), lireTable("_grist_Tables_column")]);
+      const parent2 = tables.find((t) => t.tableId === table)?.id;
+      colonnesConnues.set(table, colonnes.filter((c) => c.parentId === parent2 && !c.isFormula && !c.colId.startsWith("gristHelper_")).map((c) => c.colId));
+    }
+    return colonnesConnues.get(table);
+  }
+  var champsRestaurables = (ligne, colonnes) => Object.fromEntries(colonnes.filter((c) => c in ligne).map((c) => [c, ligne[c]]));
+  function regrouper(charger) {
+    let enCours = null, encore = false;
+    return function lancer() {
+      if (enCours) {
+        encore = true;
+        return enCours;
+      }
+      enCours = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours = null;
+        }
+      })();
+      return enCours;
+    };
+  }
+
+  // src/commun/historique.js
+  function inverser(actions, lireLigne, colonnes = {}) {
+    const inverses = [];
+    for (const [type, table, cible2, champs] of actions) {
+      if (type === "AddRecord" || type === "BulkAddRecord") continue;
+      const ids = [].concat(cible2);
+      const lignes = ids.map((id) => lireLigne(table, id));
+      if (lignes.some((l) => !l)) return null;
+      if (type === "UpdateRecord" || type === "BulkUpdateRecord") {
+        const avant2 = {};
+        for (const k in champs) avant2[k] = lignes.map((l) => l[k] ?? null);
+        inverses.unshift(["BulkUpdateRecord", table, ids, avant2]);
+      } else if (type === "RemoveRecord" || type === "BulkRemoveRecord") {
+        lignes.forEach((l) => inverses.unshift(["AddRecord", table, l.id, champsRestaurables(l, colonnes[table])]));
+      } else return null;
+    }
+    return inverses;
+  }
+  function creerHistorique(lireLigne, taille = 50) {
+    const pile = [];
+    return {
+      get vide() {
+        return pile.length === 0;
+      },
+      get nombre() {
+        return pile.length;
+      },
+      /** Dernière modification mémorisée, à donner à annuler() pour viser celle-ci même si d'autres ont suivi. */
+      get derniere() {
+        return pile[pile.length - 1] || null;
+      },
+      /** Applique les actions et mémorise de quoi les annuler. En cas d'échec, rien n'est mémorisé. */
+      async executer(actions, libelle = "") {
+        const colonnes = {};
+        for (const [type, table] of actions) if (type.endsWith("RemoveRecord")) colonnes[table] = await colonnesDonnees(table);
+        const inverses = inverser(actions, lireLigne, colonnes);
+        const resultats = await modifier(actions);
+        if (inverses) {
+          actions.forEach(([type, table], i) => {
+            if (type === "AddRecord" || type === "BulkAddRecord") inverses.unshift(["BulkRemoveRecord", table, [].concat(resultats[i])]);
+          });
+          pile.push({ inverses, libelle });
+          if (pile.length > taille) pile.shift();
+        }
+        return resultats;
+      },
+      /** Annule une modification et la renvoie ; null s'il n'y a rien à annuler. Si Grist refuse, elle reste annulable. */
+      async annuler(modification = pile[pile.length - 1]) {
+        if (!pile.includes(modification)) return null;
+        await modifier(modification.inverses);
+        const i = pile.indexOf(modification);
+        if (i >= 0) pile.splice(i, 1);
+        return modification;
+      }
+    };
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var STYLE_BOUTON = "background:#fff;color:#1d2433;border:0;border-radius:5px;padding:4px 10px;cursor:pointer;font-weight:600;font-size:13px";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte2, duree, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte2);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree);
+  }
+  var message = (texte2, duree = 4500) => afficher(texte2, duree);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+  function proposerAnnulation(texte2, annuler2, duree = 12e3) {
+    const b = document.createElement("button");
+    b.textContent = "↶ Annuler";
+    b.style.cssText = STYLE_BOUTON;
+    b.onclick = async () => {
+      bandeau.remove();
+      try {
+        await annuler2();
+      } catch (e) {
+        signaler(e);
+      }
+    };
+    afficher(texte2, duree, b);
+  }
+  var preferences = {
+    lire(cle2, defaut = null) {
+      try {
+        const v = localStorage.getItem(cle2);
+        return v === null ? defaut : JSON.parse(v);
+      } catch {
+        return defaut;
+      }
+    },
+    ecrire(cle2, valeur) {
+      try {
+        localStorage.setItem(cle2, JSON.stringify(valeur));
+      } catch {
+      }
+    }
+  };
+  function ajouterStyle(css) {
+    const s = document.createElement("style");
+    s.textContent = css;
+    document.head.append(s);
+  }
+  var texteDe = (el) => el.textContent.replace(/\s+/g, " ").trim();
+  function champRecherche(champ, prevenir) {
+    ajouterStyle(".recherche{position:relative;display:inline-flex}.recherche input{width:100%;padding-right:26px}.recherche input::-webkit-search-cancel-button{display:none}.recherche button{position:absolute;right:7px;top:50%;margin-top:-8px;width:16px;height:16px;border:0;border-radius:50%;background:#98a2b3;color:#fff;font:bold 9px/16px Arial,sans-serif;padding:0;cursor:pointer}");
+    const cadre = document.createElement("span"), croix = document.createElement("button");
+    cadre.className = "recherche";
+    croix.type = "button";
+    croix.title = "Effacer la recherche";
+    croix.textContent = "✕";
+    champ.replaceWith(cadre);
+    cadre.append(champ, croix);
+    const maj = () => {
+      croix.hidden = !champ.value;
+      prevenir(champ.value);
+    };
+    champ.addEventListener("input", maj);
+    croix.onclick = () => {
+      champ.value = "";
+      maj();
+      champ.focus();
+    };
+    croix.hidden = !champ.value;
+    return { vider() {
+      champ.value = "";
+      maj();
+    } };
+  }
+  function apresClic(afficher3) {
+    let appuye = false, demande = false;
+    document.addEventListener("pointerdown", () => {
+      appuye = true;
+    }, true);
+    for (const type of ["pointerup", "pointercancel", "dragend"]) document.addEventListener(type, () => setTimeout(() => {
+      appuye = false;
+      if (demande) {
+        demande = false;
+        afficher3();
+      }
+    }, 0), true);
+    return () => {
+      if (appuye) demande = true;
+      else afficher3();
+    };
+  }
+  function telecharger(nom, contenu) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(contenu);
+    a.download = nom;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5e3);
+  }
+  function selectionner(el) {
+    const zone = document.createRange();
+    zone.selectNodeContents(el);
+    getSelection().removeAllRanges();
+    getSelection().addRange(zone);
+  }
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+
+  // src/commun/ordre.js
+  var redistribuer = (suite) => ({ ids: suite.map((l) => l.id), manualSort: suite.map((l) => l.manualSort).sort((a, b) => a - b) });
+
+  // src/commun/postit.js
+  var DELAI = 1200;
+  function brancherPostits(table, postits) {
+    const hauteur = (zone) => {
+      zone.style.height = "auto";
+      zone.style.height = Math.max(44, zone.scrollHeight + 2) + "px";
+    };
+    async function charger() {
+      let lignes;
+      try {
+        lignes = await lireTable(table);
+      } catch (e) {
+        for (const p of postits) if (e.refus) p.zone.parentElement.hidden = true;
+        else p.etat.textContent = "⚠ " + e.message;
+        return;
+      }
+      for (const p of postits) {
+        const ligne = lignes.find((l) => l.Cle === p.cle);
+        p.id = ligne?.id ?? null;
+        if (document.activeElement === p.zone || p.zone.value !== (p.enregistre ?? "")) continue;
+        p.zone.value = p.enregistre = ligne?.Texte || "";
+        hauteur(p.zone);
+      }
+    }
+    async function enregistrer2(p) {
+      clearTimeout(p.minuterie);
+      const texte2 = p.zone.value;
+      if (texte2 === (p.enregistre ?? "") || p.enCours) return;
+      p.enCours = true;
+      try {
+        if (p.id) await mettreAJour(table, p.id, { Texte: texte2 });
+        else p.id = await ajouter(table, { Cle: p.cle, Texte: texte2 });
+        p.enregistre = texte2;
+        p.etat.textContent = "✓ Enregistré";
+        setTimeout(() => {
+          if (p.etat.textContent === "✓ Enregistré") p.etat.textContent = "";
+        }, 1500);
+      } catch (e) {
+        p.etat.textContent = "⚠ Non enregistré : " + e.message;
+        return;
+      } finally {
+        p.enCours = false;
+      }
+      if (p.zone.value !== texte2) enregistrer2(p);
+    }
+    for (const p of postits) {
+      p.zone.addEventListener("input", () => {
+        hauteur(p.zone);
+        p.etat.textContent = "…";
+        clearTimeout(p.minuterie);
+        p.minuterie = setTimeout(() => enregistrer2(p), DELAI);
+      });
+      p.zone.addEventListener("blur", () => enregistrer2(p));
+    }
+    addEventListener("focus", charger);
+    return charger();
+  }
+
+  // src/export/excel.js
+  var TABLE_CRC = Uint32Array.from({ length: 256 }, (_, n) => {
+    for (let k = 0; k < 8; k++) n = n & 1 ? 3988292384 ^ n >>> 1 : n >>> 1;
+    return n;
+  });
+  function crc32(octets) {
+    let c = 4294967295;
+    for (const o of octets) c = TABLE_CRC[(c ^ o) & 255] ^ c >>> 8;
+    return (c ^ 4294967295) >>> 0;
+  }
+  function entete(taille, champs) {
+    const vue = new DataView(new ArrayBuffer(taille));
+    for (const [position, octets, valeur] of champs) vue[octets === 4 ? "setUint32" : "setUint16"](position, valeur, true);
+    return new Uint8Array(vue.buffer);
+  }
+  function zip(fichiers) {
+    const enc = new TextEncoder(), corps = [], index = [];
+    let position = 0, tailleIndex = 0;
+    for (const [nom, texte2] of fichiers) {
+      const n = enc.encode(nom), d = enc.encode(texte2), crc = crc32(d);
+      corps.push(entete(30, [[0, 4, 67324752], [4, 2, 20], [6, 2, 2048], [14, 4, crc], [18, 4, d.length], [22, 4, d.length], [26, 2, n.length]]), n, d);
+      index.push(entete(46, [
+        [0, 4, 33639248],
+        [4, 2, 20],
+        [6, 2, 20],
+        [8, 2, 2048],
+        [16, 4, crc],
+        [20, 4, d.length],
+        [24, 4, d.length],
+        [28, 2, n.length],
+        [42, 4, position]
+      ]), n);
+      position += 30 + n.length + d.length;
+      tailleIndex += 46 + n.length;
+    }
+    const fin = entete(22, [[0, 4, 101010256], [8, 2, fichiers.length], [10, 2, fichiers.length], [12, 4, tailleIndex], [16, 4, position]]);
+    return new Blob([...corps, ...index, fin], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+  function reference(ligne, colonne) {
+    let lettres = "";
+    for (let c = colonne + 1; c > 0; c = Math.floor((c - 1) / 26)) lettres = String.fromCharCode(65 + (c - 1) % 26) + lettres;
+    return lettres + (ligne + 1);
+  }
+  var XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  var NS = "http://schemas.openxmlformats.org/";
+  var ALIGNEMENTS = {
+    c: '<alignment horizontal="center" vertical="center" wrapText="1"/>',
+    r: '<alignment horizontal="right" vertical="top"/>'
+  };
+  function creerStyles() {
+    const fonds = [], styles = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>', '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" applyFont="1"/>'];
+    return {
+      numero(c) {
+        if (c?.fill && !fonds.includes(c.fill)) fonds.push(c.fill);
+        const police = c?.b ? 1 : c?.it ? 3 : 0, fond = c?.fill ? 2 + fonds.indexOf(c.fill) : 0, format = c?.n !== void 0 ? 164 : 0;
+        const xf = `<xf numFmtId="${format}" fontId="${police}" fillId="${fond}" borderId="1" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">` + (ALIGNEMENTS[c?.al] || '<alignment vertical="top" wrapText="1"/>') + "<\/xf>";
+        const i = styles.indexOf(xf);
+        return i >= 0 ? i : styles.push(xf) - 1;
+      },
+      xml() {
+        const trait = (c) => `<${c} style="thin"><color rgb="FFBFBFBF"/><\/${c}>`;
+        return `${XML}<styleSheet xmlns="${NS}spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;;[Red]\\-#,##0.00\\ &quot;€&quot;"/><\/numFmts><fonts count="4"><font><sz val="10"/><name val="Arial"/><\/font><font><b/><sz val="10"/><name val="Arial"/><\/font><font><b/><sz val="14"/><name val="Arial"/><\/font><font><i/><sz val="10"/><color rgb="FF666666"/><name val="Arial"/><\/font><\/fonts><fills count="${2 + fonds.length}"><fill><patternFill patternType="none"/><\/fill><fill><patternFill patternType="gray125"/><\/fill>` + fonds.map((f) => `<fill><patternFill patternType="solid"><fgColor rgb="FF${f.slice(1)}"/><bgColor indexed="64"/><\/patternFill><\/fill>`).join("") + `<\/fills><borders count="2"><border/><border>${["left", "right", "top", "bottom"].map(trait).join("")}<\/border><\/borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/><\/cellStyleXfs><cellXfs count="${styles.length}">${styles.join("")}<\/cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/><\/cellStyles><\/styleSheet>`;
+      }
+    };
+  }
+  var DECALAGE = 2;
+  function feuille(m, styles) {
+    const fusions = [], couvertes = /* @__PURE__ */ new Map();
+    m.grid.forEach((ligne, l) => ligne.forEach((c, k) => {
+      if (!c || !(c.rs > 1 || c.cs > 1)) return;
+      const bas = l + (c.rs || 1) - 1, droite = k + (c.cs || 1) - 1;
+      fusions.push(`${reference(l + DECALAGE, k)}:${reference(bas + DECALAGE, droite)}`);
+      for (let a = l; a <= bas; a++) for (let b = k; b <= droite; b++) if (a !== l || b !== k) couvertes.set(`${a},${b}`, c);
+    }));
+    const formule = (c, l, k) => {
+      const haut = m.nhead + DECALAGE;
+      if (c.k === "sum" && m.nlines) return `SUM(${reference(haut, k)}:${reference(haut + m.nlines - 1, k)})`;
+      if (c.k === "diff" && m.grid[l - 2][k]?.n != null) return `${reference(l - 2 + DECALAGE, k)}-${reference(l - 1 + DECALAGE, k)}`;
+      return c.fx || null;
+    };
+    const uneCase = (l, k) => {
+      const c = m.grid[l][k], debut = `<c r="${reference(l + DECALAGE, k)}" s="${styles.numero(c || couvertes.get(`${l},${k}`))}"`;
+      if (c?.n != null) {
+        const f = formule(c, l, k);
+        return `${debut}>${f ? `<f>${echapper(f)}<\/f>` : ""}<v>${c.n}<\/v><\/c>`;
+      }
+      return c?.t ? `${debut} t="inlineStr"><is><t xml:space="preserve">${echapper(c.t)}<\/t><\/is><\/c>` : `${debut}/>`;
+    };
+    const lignes = m.grid.map((_, l) => `<row r="${l + DECALAGE + 1}">${Array.from({ length: m.NC }, (_2, k) => uneCase(l, k)).join("")}<\/row>`);
+    return `${XML}<worksheet xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${NS}officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/><\/sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/><\/sheetView><\/sheetViews><cols>${m.widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}<\/cols><sheetData><row r="1" ht="22" customHeight="1"><c r="A1" t="inlineStr" s="1"><is><t>${echapper(m.titre)}<\/t><\/is><\/c><\/row>${lignes.join("")}<\/sheetData>` + (fusions.length ? `<mergeCells count="${fusions.length}">${fusions.map((f) => `<mergeCell ref="${f}"/>`).join("")}<\/mergeCells>` : "") + `<printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="${m.NC > 9 ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="1"/><headerFooter><oddFooter>&amp;L${echapper(m.titre)}&amp;RExport du ${(/* @__PURE__ */ new Date()).toLocaleDateString("fr-FR")}<\/oddFooter><\/headerFooter><\/worksheet>`;
+  }
+  function fichierExcel(m) {
+    const styles = creerStyles(), xmlFeuille = feuille(m, styles), nom = echapper(m.titre.replace(/[\\/?*[\]:]/g, " ").slice(0, 31));
+    const type = (partie, t) => `<Override PartName="/xl/${partie}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.${t}+xml"/>`;
+    const relations = (liste) => `${XML}<Relationships xmlns="${NS}package/2006/relationships">` + liste.map(([t, cible2], i) => `<Relationship Id="rId${i + 1}" Type="${NS}officeDocument/2006/relationships/${t}" Target="${cible2}"/>`).join("") + "<\/Relationships>";
+    return zip([
+      ["[Content_Types].xml", `${XML}<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${type("workbook", "sheet.main")}${type("worksheets/sheet1", "worksheet")}${type("styles", "styles")}<\/Types>`],
+      ["_rels/.rels", relations([["officeDocument", "xl/workbook.xml"]])],
+      ["xl/workbook.xml", `${XML}<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${NS}officeDocument/2006/relationships"><sheets><sheet name="${nom}" sheetId="1" r:id="rId1"/><\/sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'${nom.replace(/&#39;/g, "''")}'!$3:$4<\/definedName><\/definedNames><\/workbook>`],
+      ["xl/_rels/workbook.xml.rels", relations([["worksheet", "worksheets/sheet1.xml"], ["styles", "styles.xml"]])],
+      ["xl/styles.xml", styles.xml()],
+      ["xl/worksheets/sheet1.xml", xmlFeuille]
+    ]);
+  }
+
+  // src/export/pdf.js
+  var NORMALE = [
+    278,
+    278,
+    355,
+    556,
+    556,
+    889,
+    667,
+    191,
+    333,
+    333,
+    389,
+    584,
+    278,
+    333,
+    278,
+    278,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    278,
+    278,
+    584,
+    584,
+    584,
+    556,
+    1015,
+    667,
+    667,
+    722,
+    722,
+    667,
+    611,
+    778,
+    722,
+    278,
+    500,
+    667,
+    556,
+    833,
+    722,
+    778,
+    667,
+    778,
+    722,
+    667,
+    611,
+    722,
+    667,
+    944,
+    667,
+    667,
+    611,
+    278,
+    278,
+    278,
+    469,
+    556,
+    333,
+    556,
+    556,
+    500,
+    556,
+    556,
+    278,
+    556,
+    556,
+    222,
+    222,
+    500,
+    222,
+    833,
+    556,
+    556,
+    556,
+    556,
+    333,
+    500,
+    278,
+    556,
+    500,
+    722,
+    500,
+    500,
+    500,
+    334,
+    260,
+    334,
+    584
+  ];
+  var GRASSE = [
+    278,
+    333,
+    474,
+    556,
+    556,
+    889,
+    722,
+    238,
+    333,
+    333,
+    389,
+    584,
+    278,
+    333,
+    278,
+    278,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    556,
+    333,
+    333,
+    584,
+    584,
+    584,
+    611,
+    975,
+    722,
+    722,
+    722,
+    722,
+    667,
+    611,
+    778,
+    722,
+    278,
+    556,
+    722,
+    611,
+    833,
+    722,
+    778,
+    667,
+    778,
+    722,
+    667,
+    611,
+    722,
+    667,
+    944,
+    667,
+    667,
+    611,
+    333,
+    278,
+    333,
+    584,
+    556,
+    333,
+    556,
+    611,
+    556,
+    611,
+    556,
+    333,
+    611,
+    611,
+    278,
+    278,
+    556,
+    278,
+    889,
+    611,
+    611,
+    611,
+    611,
+    389,
+    556,
+    333,
+    611,
+    556,
+    778,
+    556,
+    556,
+    500,
+    389,
+    280,
+    389,
+    584
+  ];
+  function largeur(texte2, gras, corps) {
+    const table = gras ? GRASSE : NORMALE;
+    let total = 0;
+    for (const lettre of String(texte2)) {
+      const code = lettre === "€" ? 69 : lettre.normalize("NFD").charCodeAt(0);
+      total += table[code - 32] ?? 556;
+    }
+    return total * corps / 1e3;
+  }
+  function couper(texte2, gras, corps, maximum) {
+    return String(texte2).split("\n").flatMap((paragraphe) => {
+      const lignes = [];
+      let ligne = "";
+      for (const mot of paragraphe.split(/ +/)) {
+        const essai = ligne ? `${ligne} ${mot}` : mot;
+        if (!ligne || largeur(essai, gras, corps) <= maximum) ligne = essai;
+        else {
+          lignes.push(ligne);
+          ligne = mot;
+        }
+      }
+      return [...lignes, ligne];
+    });
+  }
+  var montant = (v) => v == null ? "" : v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[\u00a0\u202f]/g, " ") + " €";
+  var texteDe2 = (c) => c.n !== void 0 ? montant(c.n) : c.t;
+  var somme = (t) => t.reduce((a, b) => a + b, 0);
+  var MARGE = 28;
+  var TITRE = 34;
+  var PAD_H = 2.2;
+  var PAD_V = 1.1;
+  function mettreEnPage(m, corps, place) {
+    const naturelle = Array(m.NC).fill(0), minimale = Array(m.NC).fill(0);
+    m.grid.forEach((ligne, l) => ligne.forEach((c, k) => {
+      if (!c || c.cs > 1) return;
+      const texte2 = texteDe2(c), entiere = largeur(texte2, c.b, corps) + 2 * PAD_H;
+      const coupable = m.wide.includes(k) || c.rs > 1 || l < m.nhead;
+      naturelle[k] = Math.max(naturelle[k], entiere);
+      minimale[k] = Math.max(minimale[k], coupable ? Math.max(...texte2.split(/ +/).map((mot) => largeur(mot, c.b, corps) + 2 * PAD_H)) : entiere);
+    }));
+    const colonnes = [...naturelle];
+    for (let tour = 0; tour < 400 && somme(colonnes) > place; tour++) {
+      const marges = colonnes.map((c, k2) => c - minimale[k2]), k = marges.indexOf(Math.max(...marges));
+      if (marges[k] <= 0) break;
+      colonnes[k] = Math.max(minimale[k], colonnes[k] - Math.min(marges[k], Math.max(1, somme(colonnes) - place)));
+    }
+    const reste = place - somme(colonnes);
+    if (reste < -0.5) return null;
+    if (reste > 0) for (const k of m.wide) colonnes[k] += reste * (k === 3 ? 0.6 : 0.2);
+    const interligne = corps * 1.15, hauteurs = m.grid.map(() => interligne + 2 * PAD_V);
+    const textes = m.grid.map((ligne, l) => ligne.map((c, k) => {
+      if (!c) return null;
+      const lignes = c.n !== void 0 ? [texteDe2(c)] : couper(c.t, c.b, corps, somme(colonnes.slice(k, k + (c.cs || 1))) - 2 * PAD_H);
+      if ((c.rs || 1) === 1) hauteurs[l] = Math.max(hauteurs[l], lignes.length * interligne + 2 * PAD_V);
+      return lignes;
+    }));
+    m.grid.forEach((ligne, l) => ligne.forEach((c, k) => {
+      if (!(c?.rs > 1)) return;
+      const manque = textes[l][k].length * interligne + 2 * PAD_V - somme(hauteurs.slice(l, l + c.rs));
+      if (manque > 0) hauteurs[l + c.rs - 1] += manque;
+    }));
+    return { corps, colonnes, hauteurs, textes, interligne };
+  }
+  function choisirPage(m) {
+    let meilleure = null;
+    for (const [largeurPage, hauteurPage] of [[842, 595], [595, 842]]) {
+      for (let corps = 10; corps >= 3.5 && corps > (meilleure?.corps || 0); corps -= 0.25) {
+        const mise = mettreEnPage(m, corps, largeurPage - 2 * MARGE);
+        if (mise && somme(mise.hauteurs) <= hauteurPage - 2 * MARGE - TITRE) {
+          meilleure = { largeurPage, hauteurPage, ...mise };
+          break;
+        }
+      }
+    }
+    return meilleure || { largeurPage: 842, hauteurPage: 595, ...mettreEnPage(m, 3.5, 842 - 2 * MARGE) || mettreEnPage(m, 3.5, 99999) };
+  }
+  var WINDOWS_1252 = { "€": 128, "’": 146, "œ": 156, "Œ": 140, "…": 133, "–": 150, "—": 151, " ": 32, " ": 32 };
+  var enHexa = (texte2) => "<" + [...String(texte2)].map((l) => {
+    const code = WINDOWS_1252[l] ?? l.charCodeAt(0);
+    return (code > 255 ? 63 : code).toString(16).padStart(2, "0");
+  }).join("") + ">";
+  var couleur = (h) => [1, 3, 5].map((i) => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(" ");
+  var nb = (...v) => v.map((x) => x.toFixed(2)).join(" ");
+  function dessiner(m, p) {
+    const ordres = [], x = [MARGE], y = [p.hauteurPage - MARGE - TITRE];
+    p.colonnes.forEach((l) => x.push(x.at(-1) + l));
+    p.hauteurs.forEach((h) => y.push(y.at(-1) - h));
+    const ecrire = (gauche, bas, texte2, gras, corps, teinte = "#262633") => ordres.push(`BT /${gras ? "F2" : "F1"} ${nb(corps)} Tf ${couleur(teinte)} rg ${nb(gauche, bas)} Td ${enHexa(texte2)} Tj ET`);
+    const cases = m.grid.flatMap((ligne, l) => ligne.map((c, k) => c && {
+      c,
+      textes: p.textes[l][k],
+      gauche: x[k],
+      droite: x[k + (c.cs || 1)],
+      haut: y[l],
+      bas: y[l + (c.rs || 1)]
+    })).filter(Boolean);
+    const cadre = (r) => `${nb(r.gauche, r.bas, r.droite - r.gauche, r.haut - r.bas)} re`;
+    ecrire(MARGE, p.hauteurPage - MARGE - 14, m.titre, true, 14);
+    const date = "Export du " + (/* @__PURE__ */ new Date()).toLocaleDateString("fr-FR");
+    ecrire(p.largeurPage - MARGE - largeur(date, false, 8), p.hauteurPage - MARGE - 12, date, false, 8, "#777777");
+    for (const r of cases) if (r.c.fill) ordres.push(`${couleur(r.c.fill)} rg ${cadre(r)} f`);
+    ordres.push("0.72 0.72 0.75 RG 0.4 w");
+    for (const r of cases) ordres.push(`${cadre(r)} S`);
+    for (const { c, textes, gauche, droite, haut, bas } of cases) {
+      if (!textes.join("")) continue;
+      let base = c.al === "c" ? (haut + bas + textes.length * p.interligne) / 2 : haut - PAD_V;
+      for (const texte2 of textes) {
+        base -= p.interligne;
+        const l = largeur(texte2, c.b, p.corps);
+        const debut = c.al === "r" ? droite - PAD_H - l : c.al === "c" ? (gauche + droite - l) / 2 : gauche + PAD_H;
+        ecrire(debut, base + p.corps * 0.25, texte2, c.b, p.corps, c.n < 0 ? "#C0161B" : c.it ? "#666666" : void 0);
+      }
+    }
+    return ordres.join("\n");
+  }
+  function fichierPdf(m) {
+    const page = choisirPage(m), dessin = dessiner(m, page);
+    const police = (nom) => `<< /Type /Font /Subtype /Type1 /BaseFont /${nom} /Encoding /WinAnsiEncoding >>`;
+    const objets = [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page.largeurPage} ${page.hauteurPage}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`,
+      police("Helvetica"),
+      police("Helvetica-Bold"),
+      `<< /Length ${dessin.length} >>
+stream
+${dessin}
+endstream`,
+      `<< /Title ${enHexa(m.titre)} >>`
+    ];
+    let sortie = "%PDF-1.4\n";
+    const positions = objets.map((o, i) => {
+      const debut = sortie.length;
+      sortie += `${i + 1} 0 obj
+${o}
+endobj
+`;
+      return String(debut).padStart(10, "0") + " 00000 n \n";
+    });
+    const table = sortie.length;
+    sortie += `xref
+0 ${objets.length + 1}
+0000000000 65535 f 
+${positions.join("")}trailer
+<< /Size ${objets.length + 1} /Root 1 0 R /Info 7 0 R >>
+startxref
+${table}
+%%EOF`;
+    return new Blob([sortie], { type: "application/pdf" });
+  }
+
+  // src/widgets/credits/calcul.js
+  var TYPES_DE_BASE = ["Fonctionnement", "Maintenance", "Investissement"];
+  var centimes = (v) => Math.round(v * 100) / 100;
+  function calculer(expression) {
+    const jetons = expression.match(/\d+\.?\d*|\.\d+|[-+*/()]/g) || [];
+    if (!jetons.length || jetons.join("") !== expression) return null;
+    let i = 0;
+    const facteur = () => {
+      const j = jetons[i++];
+      if (j === "-") return -facteur();
+      if (j === "+") return facteur();
+      if (j !== "(") return j === void 0 ? NaN : Number(j);
+      const v2 = suite();
+      return jetons[i++] === ")" ? v2 : NaN;
+    };
+    const produit = () => {
+      let v2 = facteur();
+      while (jetons[i] === "*" || jetons[i] === "/") v2 = jetons[i++] === "*" ? v2 * facteur() : v2 / facteur();
+      return v2;
+    };
+    const suite = () => {
+      let v2 = produit();
+      while (jetons[i] === "+" || jetons[i] === "-") v2 = jetons[i++] === "+" ? v2 + produit() : v2 - produit();
+      return v2;
+    };
+    const v = suite();
+    return i === jetons.length && Number.isFinite(v) ? v : null;
+  }
+  var normaliser = (s) => String(s).trim().replace(/^=/, "").replace(/[€\s]/g, "").replace(/(\d),(\d)/g, "$1.$2");
+  function evaluer(saisie) {
+    const s = String(saisie ?? "").trim();
+    if (!s) return { valeur: null, formule: "" };
+    const v = calculer(normaliser(s));
+    if (v === null) return null;
+    return { valeur: centimes(v), formule: /^=|[+*/()]|\d\s*-\s*\d/.test(s) ? "=" + s.replace(/^=/, "") : "" };
+  }
+  function formuleValide(formule, valeur) {
+    const r = formule ? evaluer(formule) : null;
+    return r?.valeur != null && Math.abs(r.valeur - (Number(valeur) || 0)) <= 0.01 ? formule : "";
+  }
+  var formuleExcel = (formule, valeur) => formuleValide(formule, valeur) ? normaliser(formule) : null;
+  function listerTypes(credits2, enveloppes2) {
+    const autres = new Set([...credits2, ...enveloppes2].map((l) => l.Type).filter((t) => t && !TYPES_DE_BASE.includes(t)));
+    return [...TYPES_DE_BASE, ...[...autres].sort(), ""];
+  }
+  var listerAnnees = (credits2, enveloppes2) => [...new Set([...credits2, ...enveloppes2].map((l) => l.Annee))].filter(Boolean).sort((a, b) => b - a);
+  var cle = (enveloppe, type) => `${enveloppe || ""}|${type || ""}`;
+  var cleDe = (l) => cle(l.Enveloppe, l.Type);
+  function tableauAnnee(annee2, tousCredits, toutesEnveloppes, types2) {
+    const credits2 = tousCredits.filter((c) => c.Annee === annee2), enveloppes2 = toutesEnveloppes.filter((e) => e.Annee === annee2);
+    const parCle = new Map(enveloppes2.map((e) => [cleDe(e), e])), avecFactures = credits2.some((c) => c.Facture);
+    const utilisees = new Set([...enveloppes2, ...credits2.filter((c) => c.Montant != null || c.Facture != null)].map(cleDe));
+    const colonnes = [];
+    for (const enveloppe of new Set([...enveloppes2, ...credits2].map((l) => l.Enveloppe || ""))) {
+      const presents = types2.filter((t) => utilisees.has(cle(enveloppe, t)));
+      for (const type of enveloppe && !presents.length ? ["Fonctionnement"] : presents) {
+        const colonne = { enveloppe, type, cle: cle(enveloppe, type), facture: false, double: avecFactures && (type === "Fonctionnement" || type === "") };
+        colonnes.push(colonne);
+        if (colonne.double) colonnes.push({ ...colonne, facture: true });
+      }
+    }
+    const lignes = [];
+    for (const c of credits2) {
+      const identite = [c.Num, c.Fournisseur, c.Offre, c.Nature, c.Etat].join("|"), derniere = lignes.at(-1);
+      if (derniere?.identite === identite && !derniere.credits[cleDe(c)]) {
+        derniere.credits[cleDe(c)] = c;
+        derniere.ids.push(c.id);
+      } else lignes.push({ identite, credit: c, credits: { [cleDe(c)]: c }, ids: [c.id] });
+    }
+    const depense = (c) => centimes(credits2.filter((l) => cleDe(l) === c.cle).reduce((s, l) => s + (Number(c.facture ? l.Facture : l.Montant) || 0), 0));
+    const budget = (c) => c.facture ? null : parCle.get(c.cle)?.Budget ?? null;
+    return {
+      annee: annee2,
+      colonnes,
+      lignes,
+      depense,
+      budget,
+      base: credits2[0]?.Base || (annee2 <= 2017 ? "TTC" : "HT"),
+      enveloppe: (c) => parCle.get(c.cle),
+      reste: (c) => budget(c) === null ? null : centimes(budget(c) - depense(c))
+    };
+  }
+  function entetes(colonnes) {
+    const groupes = [];
+    for (const c of colonnes) {
+      const dernier = groupes.at(-1), meme = dernier && dernier.enveloppe === c.enveloppe && (c.enveloppe || dernier.type === c.type);
+      if (meme) dernier.sous.push(c);
+      else groupes.push({ enveloppe: c.enveloppe, type: c.type, titre: c.enveloppe || c.type || "Montant", sous: [c] });
+    }
+    return groupes.map((g) => ({ titre: g.titre, largeur: g.sous.length, sous: g.enveloppe || g.sous.length > 1 ? g.sous : [] }));
+  }
+  function titreColonne(c) {
+    if (c.facture) return "Facturé";
+    if (c.double) return c.enveloppe && c.type ? `${c.type} (devis)` : "Devis";
+    return c.type || "Montant";
+  }
+
+  // src/widgets/credits/exports.js
+  var FOND = { entete: "#EDEDED", sousTitre: "#F6F6F6", budget: "#EAF3FF", total: "#F2F2F2", reste: "#FFF6DD" };
+  var texte = (t, plus) => ({ t: String(t ?? ""), ...plus });
+  var montant2 = (n, plus) => ({ t: "", n, al: "r", ...plus });
+  function modeleExport(t) {
+    const NC = 5 + t.colonnes.length, titre = (plus) => ({ b: 1, al: "c", fill: FOND.entete, ...plus });
+    const haut = Array(NC).fill(null), bas = Array(NC).fill(null);
+    ["N°", "Fournisseur", "N° de l'offre", "Nature"].forEach((nom, i) => {
+      haut[i] = texte(nom, titre({ rs: 2 }));
+    });
+    let k = 4;
+    for (const g of entetes(t.colonnes)) {
+      haut[k] = texte(g.titre, titre(g.sous.length ? { cs: g.largeur } : { rs: 2 }));
+      g.sous.forEach((c, i) => {
+        bas[k + i] = texte(titreColonne(c), { al: "c", fill: FOND.sousTitre });
+      });
+      k += g.largeur;
+    }
+    haut[NC - 1] = texte("Statut de la commande", titre({ rs: 2 }));
+    const lignes = t.lignes.map(({ credit, credits: credits2 }) => [
+      texte(credit.Num),
+      texte(credit.Fournisseur),
+      texte(credit.Offre),
+      texte(credit.Nature, { w: 1 }),
+      ...t.colonnes.map((c) => {
+        const l = credits2[c.cle] || {}, v = c.facture ? l.Facture : l.Montant, n = typeof v === "number" ? v : null;
+        return montant2(n, { it: c.facture, fx: n === null ? null : formuleExcel(c.facture ? l.Facture_formule : l.Montant_formule, n) });
+      }),
+      texte(credit.Etat, { w: 1, al: "c" })
+    ]);
+    const pied = (nom, fill, valeur, plus) => [
+      texte(nom, { b: 1, fill, cs: 4 }),
+      null,
+      null,
+      null,
+      ...t.colonnes.map((c) => {
+        const n = valeur(c);
+        return montant2(n, { b: 1, fill, ...n === null ? {} : plus(c, n) });
+      }),
+      texte("", { fill })
+    ];
+    return {
+      titre: `Crédit ${t.base} ${t.annee}`,
+      NC,
+      nhead: 2,
+      nlines: lignes.length,
+      wide: [1, 3, NC - 1],
+      widths: [12, 18, 24, 58, ...t.colonnes.map(() => 14.5), 23],
+      grid: [
+        haut,
+        bas,
+        ...lignes,
+        pied("Budget", FOND.budget, t.budget, (c, n) => ({ fx: formuleExcel(t.enveloppe(c).Budget_formule, n) })),
+        pied("Total dépensé", FOND.total, t.depense, () => ({ k: "sum" })),
+        pied("Reste disponible", FOND.reste, t.reste, () => ({ k: "diff" }))
+      ]
+    };
+  }
+
+  // src/widgets/credits/enveloppe.js
+  function creerFormulaire(form, creer) {
+    const nouveauType = () => form.querySelector("#nt").insertAdjacentHTML(
+      "beforeend",
+      '<tr class="type"><td><input class="nom" size="14" placeholder="Nouveau type"><\/td><td><input class="budget" size="14" placeholder="Budget"><\/td><\/tr>'
+    );
+    const fermer = () => {
+      form.hidden = true;
+      form.replaceChildren();
+    };
+    form.addEventListener("click", (e) => {
+      if (e.target.id === "addt") nouveauType();
+      if (e.target.id === "fx") fermer();
+    });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const Annee = Number(form.querySelector("#fy").value), Enveloppe = form.querySelector("#fn").value.trim(), lignes = [];
+      if (!Number.isInteger(Annee) || Annee < 2e3 || !Enveloppe) {
+        message("Indiquez l'année et le nom de l'enveloppe.");
+        return;
+      }
+      for (const tr of form.querySelectorAll(".type")) {
+        const champ = tr.querySelector(".nom"), Type = champ ? champ.value.trim() : tr.dataset.type, saisie = tr.querySelector(".budget").value.trim();
+        if (!Type || !champ && !saisie) continue;
+        const budget = evaluer(saisie);
+        if (!budget) {
+          message(`Budget invalide pour ${Type}`);
+          return;
+        }
+        lignes.push({ Annee, Enveloppe, Type, Budget: budget.valeur, Budget_formule: budget.formule });
+      }
+      if (!lignes.length) {
+        message("Indiquez au moins un budget.");
+        return;
+      }
+      if (await creer(lignes, Annee, Enveloppe)) fermer();
+    });
+    return {
+      ouvrir(annee2, types2) {
+        form.innerHTML = `<b>Nouvelle enveloppe<\/b><table><tr><td>Année<\/td><td><input id="fy" size="6" value="${annee2}"><\/td><\/tr>
+        <tr><td>Nom de l'enveloppe<\/td><td><input id="fn" size="22"><\/td><\/tr>
+        <tr><td colspan="2" class="aide">Budget par type (laissez vides les types inutiles ; formules acceptées, ex. =39500+16000)<\/td><\/tr>
+        ${types2.filter(Boolean).map((t) => `<tr class="type" data-type="${echapper(t)}"><td>${echapper(t)}<\/td><td><input class="budget" size="14"><\/td><\/tr>`).join("")}
+        <tbody id="nt"><\/tbody><tr><td colspan="2"><button type="button" id="addt">＋ Autre type<\/button><\/td><\/tr><\/table>
+        <button class="pri">Créer<\/button><button type="button" id="fx">Annuler<\/button>`;
+        nouveauType();
+        form.hidden = false;
+        form.querySelector("#fn").focus();
+      }
+    };
+  }
+
+  // src/widgets/credits/main.js
+  var CREDITS = "Credits";
+  var ENVELOPPES = "Enveloppes";
+  var TOUTES = "toutes";
+  var credits = [];
+  var enveloppes = [];
+  var types = [];
+  var tableaux = /* @__PURE__ */ new Map();
+  var annee = preferences.lire("credits_annee", TOUTES);
+  var recherche = "";
+  var adresseDevis = "";
+  var historique = creerHistorique((table, id) => (table === CREDITS ? credits : enveloppes).find((l) => l.id === id));
+  var rouge = (v) => typeof v === "number" && v < 0 ? " neg" : "";
+  var attributs = (o) => Object.entries(o).map(([k, v]) => ` data-${k}="${echapper(v)}"`).join("");
+  var caseTexte = (champ, valeur, classe = "") => `<td class="ed${classe}" contenteditable data-f="${champ}">${echapper(valeur)}<\/td>`;
+  function caseMontant(valeur, formule, reperes, classe = "") {
+    const f = formuleValide(formule, valeur), brut = f || (valeur == null ? "" : String(Math.round(valeur * 100) / 100).replace(".", ","));
+    return `<td class="ed m${rouge(valeur)}${f && " fx"}${classe}" contenteditable${attributs({ ...reperes, brut })}${f && ` title="${echapper(f)}"`}>${euros(valeur)}<\/td>`;
+  }
+  function htmlAnnee(t) {
+    const { annee: a, colonnes } = t;
+    const groupes = entetes(colonnes), vide = '<td class="x0"><\/td>';
+    const croix = (c) => c.facture || !c.enveloppe ? "" : ` <span class="delenv"${attributs({ env: c.enveloppe, type: c.type })} title="Supprimer ce type de l'enveloppe">✕<\/span>`;
+    const haut = groupes.map((g) => `<th ${g.sous.length ? `colspan="${g.largeur}"` : 'rowspan="2"'}><b>${echapper(g.titre)}<\/b><\/th>`).join("");
+    const bas = groupes.flatMap((g) => g.sous).map((c) => `<th class="t2">${echapper(titreColonne(c))}${croix(c)}<\/th>`).join("");
+    const lignes = t.lignes.map(({ credit, credits: parCle }, i) => `<tr data-ligne="${i}"><td class="h" title="Glisser pour déplacer la ligne">⠿<\/td>` + ["Num", "Fournisseur", "Offre", "Nature"].map((f) => caseTexte(f, credit[f])).join("") + colonnes.map((c, k) => {
+      const l = parCle[c.cle] || {};
+      return caseMontant(c.facture ? l.Facture : l.Montant, c.facture ? l.Facture_formule : l.Montant_formule, { col: k }, c.facture ? " fa" : "");
+    }).join("") + caseTexte("Etat", credit.Etat, " e") + '<td class="x" title="Supprimer cette ligne">✕<\/td><\/tr>').join("");
+    const totalBudget = colonnes.reduce((s, c) => s + (t.budget(c) || 0), 0);
+    const budget = colonnes.map((c, k) => c.facture ? "<td><\/td>" : caseMontant(t.budget(c), t.enveloppe(c)?.Budget_formule, { budget: k })).join("");
+    const depense = colonnes.map((c) => `<td class="m${rouge(t.depense(c))}">${euros(t.depense(c))}<\/td>`).join("");
+    const reste = colonnes.map((c) => {
+      const r = t.reste(c), b = t.budget(c);
+      if (r === null) return "<td><\/td>";
+      const alerte = r < 0 ? ["alr", "Enveloppe dépassée"] : b > 0 && r < 0.1 * b ? ["alo", "Moins de 10 % du budget restant"] : null;
+      return `<td class="m${rouge(r)}${alerte ? ` ${alerte[0]}" title="${alerte[1]}">⚠ ` : '">'}${euros(r)}<\/td>`;
+    }).join("");
+    return `<section data-annee="${a}"><h2>Crédit ${echapper(t.base)} ${a}<span class="exp">
+    <button data-export="excel" title="Télécharger ${a} en Excel (mise en page A4, une feuille)">⬇ Excel<\/button><button data-export="pdf" title="Télécharger ${a} en PDF (A4, une page)">⬇ PDF<\/button><\/span><\/h2>
+    <div class="wrap"><table><thead><tr><th rowspan="2" class="x0"><\/th><th rowspan="2">N°<\/th><th rowspan="2">Fournisseur<\/th><th rowspan="2">N° de l'offre<\/th><th rowspan="2">Nature<\/th>${haut}
+    <th rowspan="2" style="white-space:nowrap">Statut de la commande<\/th><th rowspan="2" class="x0"><\/th><\/tr><tr>${bas}<\/tr><\/thead><tbody>${lignes}
+    <tr class="bud">${vide}<td colspan="4">Budget<\/td>${budget}<td class="m btot" title="Somme des budgets de l'année">Total : ${euros(totalBudget)}<\/td>${vide}<\/tr>
+    <tr class="tot">${vide}<td colspan="4">Total dépensé<\/td>${depense}<td><\/td>${vide}<\/tr>
+    <tr class="reste">${vide}<td colspan="4">Reste disponible<\/td>${reste}<td><\/td>${vide}<\/tr><\/tbody><\/table><\/div>
+    <button class="ligne">＋ Ajouter une ligne<\/button><button class="env">＋ Ajouter une enveloppe<\/button><\/section>`;
+  }
+  function filtrer() {
+    const q = sansAccents(recherche).trim();
+    let trouvees = 0;
+    for (const section of document.querySelectorAll("section")) {
+      let visibles = 0;
+      for (const tr of section.querySelectorAll("tr[data-ligne]")) {
+        tr.hidden = !sansAccents(tr.textContent).includes(q);
+        if (!tr.hidden) visibles++;
+      }
+      section.hidden = Boolean(q) && !visibles;
+      trouvees += visibles;
+    }
+    $("rech").title = q ? `${trouvees} ligne(s) trouvée(s)` : "";
+  }
+  var afficher2 = apresClic(() => {
+    $("undo").disabled = historique.vide;
+    if (document.activeElement?.classList.contains("ed")) return;
+    const annees = listerAnnees(credits, enveloppes);
+    if (annee !== TOUTES && !annees.includes(annee)) annee = TOUTES;
+    $("annees").innerHTML = [TOUTES, ...annees].map((a) => `<button class="chip${a === annee ? " on" : ""}" data-choix="${a}">${a === TOUTES ? "Toutes les années" : a}<\/button>`).join("");
+    tableaux = new Map(annees.filter((a) => annee === TOUTES || a === annee).map((a) => [a, tableauAnnee(a, credits, enveloppes, types)]));
+    $("root").innerHTML = [...tableaux.values()].map(htmlAnnee).join("") || '<p class="aide">Aucun crédit : créez une année avec le bouton en haut.<\/p>';
+    filtrer();
+  });
+  var recharger = regrouper(async () => {
+    try {
+      [credits, enveloppes] = await Promise.all([lireTable(CREDITS), lireTable(ENVELOPPES)]);
+      types = listerTypes(credits, enveloppes);
+    } catch (e) {
+      signaler(e);
+    }
+    afficher2();
+  });
+  async function agir(actions, confirmation) {
+    let accepte = false;
+    try {
+      await historique.executer(actions);
+      accepte = true;
+      if (confirmation) message(confirmation, 2500);
+    } catch (e) {
+      signaler(e);
+    }
+    await recharger();
+    return accepte;
+  }
+  async function annuler(modification) {
+    try {
+      message(await historique.annuler(modification) ? "Modification annulée." : "Rien à annuler.", 2500);
+    } catch (e) {
+      signaler(e);
+    }
+    await recharger();
+  }
+  async function supprimerAnnulable(actions, texte2) {
+    if (!await agir(actions)) return;
+    const modification = historique.derniere;
+    proposerAnnulation(texte2, () => annuler(modification));
+  }
+  function enregistrerMontant(t, ligne, colonne, { valeur, formule }) {
+    const existante = ligne.credits[colonne.cle], { enveloppe: Enveloppe, type: Type } = colonne;
+    const champs = colonne.facture ? { Facture: valeur, Facture_formule: formule } : { Montant: valeur, Montant_formule: formule };
+    if (existante) {
+      const autre = colonne.facture ? existante.Montant : existante.Facture;
+      const inutile = valeur === null && autre == null && ligne.ids.length > 1;
+      return agir([inutile ? ["RemoveRecord", CREDITS, existante.id] : ["UpdateRecord", CREDITS, existante.id, champs]]);
+    }
+    if (valeur === null) return afficher2();
+    const { Num, Fournisseur, Offre, Nature, Etat, ...c } = ligne.credit;
+    if (!c.Montant && !c.Facture && !c.Enveloppe) return agir([["UpdateRecord", CREDITS, c.id, { Enveloppe, Type, ...champs }]]);
+    return agir([["AddRecord", CREDITS, null, {
+      Annee: t.annee,
+      Base: t.base,
+      Num,
+      Fournisseur,
+      Offre,
+      Nature,
+      Etat,
+      Enveloppe,
+      Type,
+      Montant: null,
+      Facture: null,
+      manualSort: c.manualSort,
+      ...champs
+    }]]);
+  }
+  function enregistrerBudget(t, colonne, { valeur: Budget, formule: Budget_formule }) {
+    const e = t.enveloppe(colonne);
+    return agir([e ? ["UpdateRecord", ENVELOPPES, e.id, { Budget, Budget_formule }] : ["AddRecord", ENVELOPPES, null, { Annee: t.annee, Enveloppe: colonne.enveloppe, Type: colonne.type, Budget, Budget_formule }]]);
+  }
+  function enregistrer(td, saisie) {
+    const t = tableaux.get(Number(td.closest("section").dataset.annee)), ligne = t.lignes[td.closest("tr").dataset.ligne], { f, col, budget } = td.dataset;
+    if (f) return agir([["BulkUpdateRecord", CREDITS, ligne.ids, { [f]: ligne.ids.map(() => saisie) }]]);
+    const montant3 = evaluer(saisie);
+    if (!montant3) {
+      message("Montant ou formule invalide (ex. 1250,50 ou =1000+250,5)");
+      return afficher2();
+    }
+    return budget != null ? enregistrerBudget(t, t.colonnes[budget], montant3) : enregistrerMontant(t, ligne, t.colonnes[col], montant3);
+  }
+  function supprimerType(a, enveloppe, type) {
+    const deLEnveloppe = (l) => l.Annee === a && (l.Enveloppe || "") === enveloppe;
+    const seul = ![...credits, ...enveloppes].some((l) => deLEnveloppe(l) && (l.Type || "") !== type);
+    const retires = (table) => table.filter((l) => deLEnveloppe(l) && (l.Type || "") === type).map((l) => l.id);
+    const env = retires(enveloppes), dep = retires(credits);
+    supprimerAnnulable(
+      [env.length && ["BulkRemoveRecord", ENVELOPPES, env], dep.length && ["BulkRemoveRecord", CREDITS, dep]].filter(Boolean),
+      `${seul ? `Enveloppe « ${enveloppe} »` : `Type « ${type} » de « ${enveloppe} »`} (${a}) supprimé${seul ? "e" : ""}${dep.length ? ` avec ${dep.length} dépense(s)` : ""}`
+    );
+  }
+  function exporter(t, format) {
+    try {
+      const modele = modeleExport(t), nom = modele.titre.replace(/\s+/g, "_");
+      if (format === "excel") telecharger(nom + ".xlsx", fichierExcel(modele));
+      else telecharger(nom + ".pdf", fichierPdf(modele));
+      message(`Export ${t.annee} téléchargé.`);
+    } catch (e) {
+      signaler(e);
+    }
+  }
+  var formulaire = creerFormulaire($("fe"), async (actions, a, nom) => {
+    if (annee !== TOUTES) annee = a;
+    return agir(actions.map((champs) => ["AddRecord", ENVELOPPES, null, champs]), `Enveloppe « ${nom} » créée pour ${a}.`);
+  });
+  champRecherche($("rech"), (v) => {
+    recherche = v;
+    filtrer();
+  });
+  $("undo").onclick = () => annuler();
+  $("ny").onclick = () => formulaire.ouvrir((/* @__PURE__ */ new Date()).getFullYear(), types);
+  document.addEventListener("click", (e) => {
+    const el = e.target, section = el.closest?.("section"), t = section && tableaux.get(Number(section.dataset.annee));
+    if (el.dataset?.choix) {
+      annee = el.dataset.choix === TOUTES ? TOUTES : Number(el.dataset.choix);
+      preferences.ecrire("credits_annee", annee);
+      afficher2();
+    } else if (!t) return;
+    else if (el.dataset.export) exporter(t, el.dataset.export);
+    else if (el.classList.contains("delenv")) supprimerType(t.annee, el.dataset.env, el.dataset.type);
+    else if (el.classList.contains("ligne")) agir([["AddRecord", CREDITS, null, { Annee: t.annee, Base: t.base, Montant: null, Facture: null }]]);
+    else if (el.classList.contains("env")) {
+      scrollTo(0, 0);
+      formulaire.ouvrir(t.annee, types);
+    } else if (el.classList.contains("x")) {
+      const { ids, credit } = t.lignes[el.closest("tr").dataset.ligne];
+      supprimerAnnulable([["BulkRemoveRecord", CREDITS, ids]], `Ligne « ${credit.Nature || credit.Fournisseur || "sans nom"} » supprimée`);
+    }
+  });
+  var avant = "";
+  document.addEventListener("focusin", (e) => {
+    const td = e.target;
+    if (!td.classList.contains("ed")) return;
+    if (td.dataset.brut != null) {
+      td.textContent = td.dataset.brut;
+      selectionner(td);
+    }
+    avant = texteDe(td);
+  });
+  document.addEventListener("focusout", (e) => {
+    const td = e.target;
+    if (!td.classList.contains("ed")) return;
+    const saisie = texteDe(td);
+    if (saisie === avant) setTimeout(afficher2, 0);
+    else enregistrer(td, saisie);
+  });
+  document.addEventListener("keydown", (e) => {
+    const td = e.target;
+    if (td.classList.contains("ed")) {
+      if (e.key === "Escape") td.textContent = avant;
+      if (e.key === "Escape" || e.key === "Enter") {
+        e.preventDefault();
+        td.blur();
+      }
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !td.matches("input,textarea")) {
+      e.preventDefault();
+      annuler();
+    }
+  });
+  var ouverture = 0;
+  var offreSous = (e) => {
+    const td = adresseDevis && e.target.closest?.('td[data-f="Offre"]');
+    return td && document.activeElement !== td && td.textContent.trim() ? td : null;
+  };
+  document.addEventListener("mousedown", (e) => {
+    if (offreSous(e)) e.preventDefault();
+  });
+  document.addEventListener("click", (e) => {
+    const td = offreSous(e);
+    if (!td) return;
+    const a = td.closest("section").dataset.annee, n = texteDe(td.closest("tr").querySelector('[data-f="Num"]'));
+    clearTimeout(ouverture);
+    ouverture = setTimeout(() => open(`${adresseDevis}?${new URLSearchParams({ a, o: texteDe(td), n })}`, "_blank", "noopener"), 260);
+  });
+  document.addEventListener("dblclick", (e) => {
+    const td = offreSous(e);
+    if (!td) return;
+    clearTimeout(ouverture);
+    td.focus();
+    selectionner(td);
+  });
+  var glissee = null;
+  var cible = null;
+  var nettoyer = () => document.querySelectorAll(".ovt,.ovb,.drag").forEach((x) => x.classList.remove("ovt", "ovb", "drag"));
+  document.addEventListener("mousedown", (e) => {
+    if (e.button || !e.target.classList?.contains("h")) return;
+    e.preventDefault();
+    glissee = e.target.closest("tr");
+    glissee.classList.add("drag");
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (!glissee) return;
+    nettoyer();
+    glissee.classList.add("drag");
+    const tr = document.elementFromPoint(e.clientX, e.clientY)?.closest("tr[data-ligne]");
+    cible = null;
+    if (tr && tr !== glissee && tr.closest("section") === glissee.closest("section")) {
+      const zone = tr.getBoundingClientRect(), apres = e.clientY >= zone.top + zone.height / 2;
+      tr.classList.add(apres ? "ovb" : "ovt");
+      cible = { tr, apres };
+    }
+    if (e.clientY < 40) scrollBy(0, -20);
+    else if (e.clientY > innerHeight - 40) scrollBy(0, 20);
+  });
+  document.addEventListener("mouseup", () => {
+    const source = glissee, depot = cible;
+    glissee = cible = null;
+    nettoyer();
+    if (!source || !depot || !source.isConnected) return;
+    const { lignes } = tableaux.get(Number(source.closest("section").dataset.annee));
+    const ligne = lignes[source.dataset.ligne], autres = lignes.filter((l) => l !== ligne);
+    autres.splice(autres.indexOf(lignes[depot.tr.dataset.ligne]) + (depot.apres ? 1 : 0), 0, ligne);
+    const { ids, manualSort } = redistribuer(autres.flatMap((l) => l.ids.map((id) => credits.find((c) => c.id === id))));
+    agir([["BulkUpdateRecord", CREDITS, ids, { manualSort }]], "Ligne déplacée (↶ pour annuler).");
+  });
+  brancherPostits("Notes_credits", [...document.querySelectorAll("textarea.memo")].map((zone) => ({ cle: zone.dataset.k, zone, etat: zone.parentElement.querySelector(".memoSt") })));
+  lireReglages().then((r) => {
+    adresseDevis = r.adresse_devis || "";
+    document.body.classList.toggle("devis", Boolean(adresseDevis));
+  }).catch(signaler);
+  grist.ready({ requiredAccess: "full" });
+  grist.onRecords(recharger);
+  recharger();
+})();
+</script>
+</body></html>
