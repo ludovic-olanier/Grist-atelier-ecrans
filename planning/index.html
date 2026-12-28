@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Planning</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font:13.5px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#1d2433;background:#fff;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+#onglets{flex:none;display:flex;gap:18px;padding:8px 16px 0;border-bottom:1px solid #e4e7ec;background:#f7f7f8}
+.og{background:none;border:0;padding:0;cursor:pointer;font-weight:600;font-size:12.5px;color:#8a909c;display:flex;flex-direction:column;gap:6px;min-width:120px;text-align:center}
+.og::after{content:"";display:block;height:4px;background:#d8dbe0}
+.og.on,.og:hover{color:#1d2433}.og.on::after{background:#6b7280}
+.vue{flex:1;min-height:0;display:flex;flex-direction:column}
+/* barre du haut */
+#outils{flex:none;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #e4e7ec}
+#outils .recherche{flex:1;min-width:160px;max-width:340px}
+.recherche input{padding:5px 10px;border:1px solid #d0d5dd;border-radius:8px}
+.chip{font-size:12.5px;border:1px solid #d0d5dd;border-radius:999px;background:#fff;padding:3px 10px;cursor:pointer;color:#475467}.chip.on{color:#fff;border-color:transparent}
+#statuts{display:flex;flex-wrap:wrap;gap:5px}
+select{font-size:12.5px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;padding:4px 8px}
+#annuler{font-size:15px;line-height:1;padding:2px 9px}
+#nombre{color:#667085;font-size:12.5px;margin-left:auto}
+button:disabled{opacity:.5;cursor:default}
+#panneau{position:fixed;z-index:25;background:#fff;border:1px solid #d0d5dd;border-radius:10px;box-shadow:0 8px 24px rgba(16,24,40,.16);padding:6px 0;max-height:70vh;overflow:auto;min-width:230px}
+#panneau label{display:flex;gap:8px;align-items:center;padding:5px 14px;cursor:pointer;font-size:13px}#panneau label:hover{background:#eff4ff}
+#panneau .tt{font-size:11.5px;color:#667085;padding:6px 14px 4px;font-weight:600}#panneau small{color:#98a2b3}#panneau button{border:0;background:none;color:#1570ef;padding:6px 14px;cursor:pointer}
+/* tableau */
+#zone{flex:1;min-height:0;overflow:auto}
+#tableau{border-collapse:separate;border-spacing:0;table-layout:fixed}
+#entetes th{position:sticky;top:0;z-index:2;background:#f7f7f8;text-align:left;font-size:12px;font-weight:600;color:#475467;padding:6px 8px;border-bottom:1px solid #d0d5dd;border-right:1px solid #eaecf0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none}
+#entetes th.c{text-align:center}
+#entetes i{position:absolute;right:0;top:0;bottom:0;width:14px;cursor:col-resize;touch-action:none}
+#entetes i::after{content:"";position:absolute;left:11px;top:5px;bottom:5px;width:2px;border-radius:2px;background:#d0d5dd}#entetes i:hover::after{background:#1570ef;top:0;bottom:0}
+#entetes th[data-col^="_"] i{display:none}
+body.redim,body.redim *{cursor:col-resize!important;user-select:none}
+#lignes td{padding:5px 8px;border-bottom:1px solid #eaecf0;border-right:1px solid #f2f4f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:30px;cursor:default}
+#lignes tr:nth-child(even) td{background:#fafbfc}
+#lignes tr.sel td{background:#eff4ff}
+#lignes tr.gris td{background:#e4e7ec;color:#475467}#lignes tr.rouge td{background:#fde4e2;color:#b42318;font-weight:700}#lignes tr.orange td{background:#fff1d6;color:#b54708;font-weight:700}
+#lignes tr.sel td:first-child{box-shadow:inset 4px 0 #1570ef}
+#lignes tr.multi td{background:#dbe7ff}#lignes tr.glisse td{opacity:.4}
+#lignes tr.avant td{box-shadow:inset 0 3px #1570ef}#lignes tr.apres td{box-shadow:inset 0 -3px #1570ef}
+#lignes td.c{text-align:center}#lignes tr:not(.rouge):not(.orange) td.ro{color:#667085}
+#lignes td.foc{box-shadow:inset 0 0 0 2px #1570ef}
+#lignes td.remp{position:relative}#lignes td.remp::after{content:"";position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;background:#1570ef;border:1px solid #fff}
+#lignes tr td.cible{background:#cfe0ff;box-shadow:inset 2px 0 #1570ef,inset -2px 0 #1570ef}
+body.recopie,body.recopie *,body.sur-carre #lignes *{cursor:crosshair!important}body.recopie{user-select:none}
+#lignes tr td.saisie{box-shadow:inset 0 0 0 2px #1570ef;background:#fff;color:#1d2433;font-weight:400}#lignes td.saisie input{width:100%;border:0;outline:0;padding:0;background:transparent}
+#lignes td.poignee{padding:0;text-align:center;color:#98a2b3;cursor:grab;user-select:none;font-size:15px}#lignes td.poignee:hover{color:#1570ef}
+#lignes td[data-col="_croix"]{padding:0;text-align:center}
+.croix{border:0;background:none;cursor:pointer;font-size:15px;font-weight:800;color:#d92d20;opacity:.55;padding:2px 7px;border-radius:6px;line-height:1}.croix:hover{opacity:1;background:#fee4e2}
+#lignes .pastille{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12.5px;font-weight:600;color:#fff}#lignes .fusion{margin-right:6px;font-size:11px}
+#lignes a{color:#1570ef;text-decoration:none}
+#lignes input[type=checkbox]{width:15px;height:15px;cursor:pointer;margin:0;vertical-align:middle}
+#lignes td.vide,.vide{padding:30px;color:#667085;text-align:center}
+body.depot #v-plan{outline:3px dashed #1570ef;outline-offset:-4px}
+/* barre du bas */
+#bas{flex:none;border-top:1px solid #e4e7ec;padding:8px 12px;display:flex;gap:8px;align-items:center;overflow:hidden}#bas>*{flex:none}
+.btn{font-size:13px;border:1px solid #0d2b5c;background:#0d2b5c;color:#fff;border-radius:8px;padding:6px 14px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn.bleu{background:#1570ef;border-color:#1570ef}.btn.vert{background:#079455;border-color:#079455}.btn.clair{background:#fff;color:#344054;border-color:#d0d5dd}
+#statut{font-size:13px;font-weight:700;color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;background:#98a2b3;white-space:nowrap}
+#fin{display:flex;align-items:center;gap:6px;border:1px solid #079455;border-radius:8px;padding:4px 8px;background:#ecfdf3}
+#fin label{font-size:12.5px;font-weight:600;color:#067647;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fin input{width:80px;padding:4px 6px;border:1px solid #d0d5dd;border-radius:6px}
+#bas .legende{flex:0 1 auto;min-width:0;border:1px solid #e4e7ec;border-radius:8px;padding:5px 10px;font-size:12px;color:#475467;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#fcfcfd}
+.legende b{padding:1px 6px;border-radius:4px;margin:0 2px 0 8px}.legende b:first-child{margin-left:0}
+.legende .rouge{background:#fde4e2;color:#b42318}.legende .orange{background:#fff1d6;color:#b54708}.legende .gris{background:#e4e7ec;color:#475467;font-weight:400}
+/* pièces terminées */
+#v-term{overflow:auto;display:block;font-size:14px}
+#t-tete{position:sticky;top:0;background:#fff;z-index:2;padding:12px 16px 10px;border-bottom:1px solid #e4e7ec;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#t-tete h1{font-size:18px;margin:0 8px 0 0;display:flex;align-items:center;gap:8px}#t-tete .recherche{flex:1;min-width:180px;max-width:340px}
+#t-nouvelles{background:#d92d20;color:#fff;border-radius:999px;font-size:12px;padding:2px 8px}
+#t-totaux{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px}
+.k{border:1px solid #e4e7ec;border-radius:10px;padding:6px 12px;background:#f9fafb}.k b{font-size:17px;margin-right:4px}.k span,.s{color:#667085;font-size:12.5px}
+#t-tableau{border-collapse:collapse;width:100%}#t-tableau th{text-align:left;font-size:12px;color:#667085;font-weight:600;padding:6px 10px;border-bottom:1px solid #e4e7ec}
+#t-tableau td{padding:8px 10px;border-bottom:1px solid #f2f4f7;vertical-align:top}
+#t-lignes .nouvelle td{background:#fffaeb}#t-lignes .nouvelle td:first-child{box-shadow:inset 4px 0 #f79009}
+#t-tableau .d{white-space:nowrap;color:#475467}#t-tableau .des{font-weight:600}#t-tableau .h{text-align:right;white-space:nowrap}
+.temps{font-weight:700;border:0;background:none;cursor:pointer;border-radius:6px;padding:2px 6px}.temps:hover:enabled{background:#eff4ff;color:#1570ef}
+#t-lignes input{width:80px;font-weight:700;text-align:right;padding:4px 6px;border:1px solid #1570ef;border-radius:6px}
+</style></head><body>
+<div id="onglets" hidden><button class="og" data-og="plan">📆 Planning</button><button class="og" data-og="term">✅ Pièces terminées</button></div>
+<div class="vue" id="v-plan">
+  <div id="outils">
+    <input id="recherche" placeholder="Rechercher (pièce, projet, porteur, labo…)" autocomplete="off">
+    <span id="statuts"></span>
+    <select id="agent" title="Agent"></select>
+    <button class="chip" id="colonnes" title="Afficher ou masquer des colonnes" hidden>⚙ Colonnes</button>
+    <button class="chip" id="annuler" title="Rien à annuler" disabled>↶</button>
+    <span id="nombre"></span>
+  </div>
+  <div id="zone"><table id="tableau"><colgroup id="largeurs"></colgroup><thead><tr id="entetes"></tr></thead><tbody id="lignes"><tr><td class="vide">Chargement…</td></tr></tbody></table></div>
+  <div id="bas">
+    <button class="btn" id="ajouter" disabled>＋ Ajouter une pièce</button>
+    <button class="btn bleu" id="devis" hidden>🧾 Créer un devis</button>
+    <button id="statut" hidden></button>
+    <form id="fin" hidden><label id="fin-nom" for="fin-temps"></label><input id="fin-temps" placeholder="ex. 0,5" autocomplete="off"><button class="btn vert">Valider</button><button type="button" class="btn clair" id="fin-annuler">Annuler</button></form>
+    <button class="btn vert" id="arborescence" hidden>📂 Remplir l'arborescence</button>
+    <span class="legende"><b class="rouge">Rouge</b> deadline dépassée <b class="orange">Orange</b> deadline dans une semaine ou moins <b class="gris">Grisée</b> en attente depuis plus de 8 semaines</span>
+  </div>
+</div>
+<div class="vue" id="v-term" hidden>
+  <div id="t-tete"><h1>✅ Pièces terminées <span id="t-nouvelles" hidden></span></h1><select id="t-periode"></select><select id="t-agent"></select>
+    <input id="t-recherche" placeholder="Rechercher (pièce, agent, labo, porteur…)" autocomplete="off"><button class="btn bleu" id="t-vu">✓ Tout marquer comme vu</button></div>
+  <div id="t-totaux"></div>
+  <table id="t-tableau"><thead><tr><th>Terminée le</th><th>Agent</th><th>Pièce</th><th>Laboratoire / équipe</th><th>Porteur · projet</th><th class="h">Temps</th></tr></thead><tbody id="t-lignes"></tbody></table>
+</div>
+<div id="panneau" hidden></div>
+<script>
+(() => {
+  // src/commun/texte.js
+  var ENTITES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var echapper = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITES[c]);
+  var sansAccents = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  function correspond(texte, recherche) {
+    const t = sansAccents(texte);
+    return sansAccents(recherche).split(/\s+/).every((mot) => t.includes(mot));
+  }
+  function lireNombre(v) {
+    const s = String(v ?? "").replace(/\s/g, "").replace(",", ".").replace(/€$/, "");
+    if (s === "") return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  }
+  function lireHeures(v) {
+    const s = String(v ?? "").toLowerCase().replace(/\s+/g, "");
+    let m = s.match(/^(\d+)h(\d{1,2})?(?:min)?$/);
+    if (m) return Number(m[1]) + Number(m[2] || 0) / 60 || null;
+    m = s.match(/^(\d+)(?:min|mn|m)$/);
+    if (m) return Number(m[1]) / 60 || null;
+    const n = lireNombre(s.replace(/h$/, ""));
+    return n > 0 ? n : null;
+  }
+  function duree(heures, enMinutes = false) {
+    const minutes = Math.round((heures || 0) * 60), m = minutes % 60;
+    if (enMinutes && minutes > 0 && minutes < 60) return `${minutes} min`;
+    return `${Math.floor(minutes / 60)} h${m ? " " + String(m).padStart(2, "0") : ""}`;
+  }
+
+  // src/commun/dates.js
+  var FORMATS = {
+    jour: { day: "2-digit", month: "2-digit" },
+    semaine: { weekday: "short", day: "2-digit", month: "2-digit", year: "2-digit" },
+    jourMois: { day: "numeric", month: "short" },
+    court: { day: "2-digit", month: "2-digit", year: "2-digit" },
+    normal: { day: "2-digit", month: "2-digit", year: "numeric" },
+    abrege: { day: "numeric", month: "short", year: "numeric" },
+    long: { day: "numeric", month: "long", year: "numeric" }
+  };
+  function enSecondes(v) {
+    const s = v && typeof v.getTime === "function" ? v.getTime() / 1e3 : v;
+    return typeof s === "number" && Number.isFinite(s) ? s : null;
+  }
+  function formaterDate(v, format = "normal") {
+    const s = enSecondes(v);
+    return s === null ? "" : new Date(s * 1e3).toLocaleDateString("fr-FR", { timeZone: "UTC", ...FORMATS[format] });
+  }
+  function aujourdhui(maintenant = /* @__PURE__ */ new Date()) {
+    return Date.UTC(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate()) / 1e3;
+  }
+  function lireDate(v) {
+    const s = String(v ?? "").trim(), m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/), iso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m && !iso) return null;
+    const [annee, mois, jour] = (m ? [m[3], m[2], m[1]] : iso.slice(1)).map(Number), d = new Date(Date.UTC(annee, mois - 1, jour));
+    return d.getUTCMonth() === mois - 1 && d.getUTCDate() === jour ? d.getTime() / 1e3 : null;
+  }
+  var dateIso = (v) => {
+    const s = enSecondes(v);
+    return s === null ? "" : new Date(s * 1e3).toISOString().slice(0, 10);
+  };
+
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne2 = { id };
+      for (const k of cles) ligne2[k] = table[k][i];
+      return ligne2;
+    });
+  }
+  var nettoyer = (ligne2) => Object.fromEntries(Object.entries(ligne2).map(([k, v]) => [k, Array.isArray(v) ? "" : v]));
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom2) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom2)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var lireSiPermis = (nom2) => lireTable(nom2).catch((e) => {
+    if (e.refus) return [];
+    throw e;
+  });
+  var lireReglages = async () => Object.fromEntries((await lireSiPermis("Reglages")).map((l) => [l.Cle, String(l.Valeur || "")]));
+  async function peutLire(nom2) {
+    try {
+      await lireTable(nom2);
+      return true;
+    } catch (e) {
+      if (e.refus) return false;
+      throw e;
+    }
+  }
+  async function modifier(actions) {
+    try {
+      return (await grist.docApi.applyUserActions(actions))?.retValues ?? [];
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var ajouter = async (table, champs) => (await modifier([["AddRecord", table, null, champs]]))[0];
+  var colonnesConnues = /* @__PURE__ */ new Map();
+  async function colonnesDonnees(table) {
+    if (!colonnesConnues.has(table)) {
+      const [tables, colonnes] = await Promise.all([lireTable("_grist_Tables"), lireTable("_grist_Tables_column")]);
+      const parent2 = tables.find((t) => t.tableId === table)?.id;
+      colonnesConnues.set(table, colonnes.filter((c) => c.parentId === parent2 && !c.isFormula && !c.colId.startsWith("gristHelper_")).map((c) => c.colId));
+    }
+    return colonnesConnues.get(table);
+  }
+  var champsRestaurables = (ligne2, colonnes) => Object.fromEntries(colonnes.filter((c) => c in ligne2).map((c) => [c, ligne2[c]]));
+  function regrouper(charger) {
+    let enCours2 = null, encore = false;
+    return function lancer() {
+      if (enCours2) {
+        encore = true;
+        return enCours2;
+      }
+      enCours2 = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours2 = null;
+        }
+      })();
+      return enCours2;
+    };
+  }
+
+  // src/commun/historique.js
+  function inverser(actions, lireLigne, colonnes = {}) {
+    const inverses = [];
+    for (const [type, table, cible, champs] of actions) {
+      if (type === "AddRecord" || type === "BulkAddRecord") continue;
+      const ids = [].concat(cible);
+      const lignes = ids.map((id) => lireLigne(table, id));
+      if (lignes.some((l) => !l)) return null;
+      if (type === "UpdateRecord" || type === "BulkUpdateRecord") {
+        const avant = {};
+        for (const k in champs) avant[k] = lignes.map((l) => l[k] ?? null);
+        inverses.unshift(["BulkUpdateRecord", table, ids, avant]);
+      } else if (type === "RemoveRecord" || type === "BulkRemoveRecord") {
+        lignes.forEach((l) => inverses.unshift(["AddRecord", table, l.id, champsRestaurables(l, colonnes[table])]));
+      } else return null;
+    }
+    return inverses;
+  }
+  function creerHistorique(lireLigne, taille = 50) {
+    const pile = [];
+    return {
+      get vide() {
+        return pile.length === 0;
+      },
+      get nombre() {
+        return pile.length;
+      },
+      /** Dernière modification mémorisée, à donner à annuler() pour viser celle-ci même si d'autres ont suivi. */
+      get derniere() {
+        return pile[pile.length - 1] || null;
+      },
+      /** Applique les actions et mémorise de quoi les annuler. En cas d'échec, rien n'est mémorisé. */
+      async executer(actions, libelle = "") {
+        const colonnes = {};
+        for (const [type, table] of actions) if (type.endsWith("RemoveRecord")) colonnes[table] = await colonnesDonnees(table);
+        const inverses = inverser(actions, lireLigne, colonnes);
+        const resultats = await modifier(actions);
+        if (inverses) {
+          actions.forEach(([type, table], i) => {
+            if (type === "AddRecord" || type === "BulkAddRecord") inverses.unshift(["BulkRemoveRecord", table, [].concat(resultats[i])]);
+          });
+          pile.push({ inverses, libelle });
+          if (pile.length > taille) pile.shift();
+        }
+        return resultats;
+      },
+      /** Annule une modification et la renvoie ; null s'il n'y a rien à annuler. Si Grist refuse, elle reste annulable. */
+      async annuler(modification = pile[pile.length - 1]) {
+        if (!pile.includes(modification)) return null;
+        await modifier(modification.inverses);
+        const i = pile.indexOf(modification);
+        if (i >= 0) pile.splice(i, 1);
+        return modification;
+      }
+    };
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var STYLE_BOUTON = "background:#fff;color:#1d2433;border:0;border-radius:5px;padding:4px 10px;cursor:pointer;font-weight:600;font-size:13px";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte, duree2, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree2);
+  }
+  var message = (texte, duree2 = 4500) => afficher(texte, duree2);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+  function proposerAnnulation(texte, annuler2, duree2 = 12e3) {
+    const b = document.createElement("button");
+    b.textContent = "↶ Annuler";
+    b.style.cssText = STYLE_BOUTON;
+    b.onclick = async () => {
+      bandeau.remove();
+      try {
+        await annuler2();
+      } catch (e) {
+        signaler(e);
+      }
+    };
+    afficher(texte, duree2, b);
+  }
+  var preferences = {
+    lire(cle, defaut = null) {
+      try {
+        const v = localStorage.getItem(cle);
+        return v === null ? defaut : JSON.parse(v);
+      } catch {
+        return defaut;
+      }
+    },
+    ecrire(cle, valeur) {
+      try {
+        localStorage.setItem(cle, JSON.stringify(valeur));
+      } catch {
+      }
+    }
+  };
+  function ajouterStyle(css) {
+    const s = document.createElement("style");
+    s.textContent = css;
+    document.head.append(s);
+  }
+  function champRecherche(champ, prevenir) {
+    ajouterStyle(".recherche{position:relative;display:inline-flex}.recherche input{width:100%;padding-right:26px}.recherche input::-webkit-search-cancel-button{display:none}.recherche button{position:absolute;right:7px;top:50%;margin-top:-8px;width:16px;height:16px;border:0;border-radius:50%;background:#98a2b3;color:#fff;font:bold 9px/16px Arial,sans-serif;padding:0;cursor:pointer}");
+    const cadre = document.createElement("span"), croix = document.createElement("button");
+    cadre.className = "recherche";
+    croix.type = "button";
+    croix.title = "Effacer la recherche";
+    croix.textContent = "✕";
+    champ.replaceWith(cadre);
+    cadre.append(champ, croix);
+    const maj = () => {
+      croix.hidden = !champ.value;
+      prevenir(champ.value);
+    };
+    champ.addEventListener("input", maj);
+    croix.onclick = () => {
+      champ.value = "";
+      maj();
+      champ.focus();
+    };
+    croix.hidden = !champ.value;
+    return { vider() {
+      champ.value = "";
+      maj();
+    } };
+  }
+  function apresClic(afficher3) {
+    let appuye = false, demande = false;
+    document.addEventListener("pointerdown", () => {
+      appuye = true;
+    }, true);
+    for (const type of ["pointerup", "pointercancel", "dragend"]) document.addEventListener(type, () => setTimeout(() => {
+      appuye = false;
+      if (demande) {
+        demande = false;
+        afficher3();
+      }
+    }, 0), true);
+    return () => {
+      if (appuye) demande = true;
+      else afficher3();
+    };
+  }
+
+  // src/commun/menu.js
+  var STYLE2 = `.menu{position:fixed;z-index:50;background:#fff;border:1px solid #d0d5dd;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.15);padding:4px 0;font-size:12.5px;min-width:220px;max-width:340px}
+.menu .tt{padding:4px 12px;color:#667;font-size:11px;border-bottom:1px solid #eee;margin-bottom:2px}
+.menu .cf{display:block;width:calc(100% - 16px);margin:4px 8px 6px;font-size:12px;padding:4px 6px;border:1px solid #d0d5dd;border-radius:4px}
+.menu .lst{max-height:260px;overflow:auto}
+.menu .it{display:block;width:100%;border:0;background:none;text-align:left;padding:5px 12px;cursor:pointer}.menu .it:hover,.menu .it.vise{background:#eef4ff}
+.menu .cur{font-weight:700;color:#0d2b5c}.menu .sup{color:#c00;border-top:1px solid #eee}.menu .aj{color:#1570ef;font-weight:600;border-top:1px solid #eee}.menu small{color:#667}
+.menu .pastille{border-radius:6px;padding:1px 8px;color:#fff;font-weight:600}`;
+  var menu = null;
+  var installe = false;
+  var fermerMenu = () => {
+    menu?.remove();
+    menu = null;
+  };
+  var menuOuvert = () => menu !== null;
+  function ouvrirMenu(ancre, choix, choisir, { actuel, titre, filtre, ajouter: ajouter2 } = {}) {
+    fermerMenu();
+    if (!installe) {
+      installer();
+      installe = true;
+    }
+    menu = document.createElement("div");
+    menu.className = "menu";
+    const texteHtml = (c) => c.couleur ? `<span class="pastille" style="background:${c.couleur}">${echapper(c.texte)}</span>` : echapper(c.texte);
+    menu.innerHTML = `${titre ? `<div class="tt">${titre}</div>` : ""}${filtre ? `<input class="cf" placeholder="Filtrer…">` : ""}<div class="lst">` + choix.map((c, i) => `<button class="it ${c.classe || ""}${c.valeur === actuel ? " cur vise" : ""}" data-i="${i}">${texteHtml(c)}${c.note ? ` <small>${echapper(c.note)}</small>` : ""}</button>`).join("") + `${ajouter2 ? `<button class="it aj" hidden></button>` : ""}</div>`;
+    document.body.append(menu);
+    const a = ancre.getBoundingClientRect(), h = menu.offsetHeight, champ = menu.querySelector(".cf"), nouveau = menu.querySelector(".aj");
+    menu.style.left = Math.max(4, Math.min(a.left, innerWidth - menu.offsetWidth - 6)) + "px";
+    menu.style.top = Math.max(4, a.bottom + 2 + h > innerHeight ? a.top - h - 2 : a.bottom + 2) + "px";
+    menu.querySelector(".vise")?.scrollIntoView({ block: "nearest" });
+    menu.onclick = (e) => {
+      const it = e.target.closest(".it"), nom2 = champ?.value.trim();
+      if (!it) return;
+      fermerMenu();
+      if (it === nouveau) ajouter2(nom2);
+      else choisir(choix[it.dataset.i].valeur);
+    };
+    if (!champ) return;
+    champ.oninput = () => {
+      const nom2 = champ.value.trim();
+      menu.querySelectorAll(".it[data-i]").forEach((b) => {
+        b.hidden = !correspond(b.textContent, nom2);
+      });
+      if (nouveau) {
+        nouveau.hidden = !nom2 || choix.some((c) => sansAccents(c.texte).trim() === sansAccents(nom2));
+        nouveau.textContent = `＋ Ajouter « ${nom2} »`;
+      }
+      viser(nom2 ? 0 : null);
+    };
+    champ.focus();
+  }
+  function viser(position) {
+    const visibles = [...menu.querySelectorAll(".it:not([hidden])")];
+    menu.querySelector(".vise")?.classList.remove("vise");
+    const it = position === null ? null : visibles[Math.max(0, Math.min(visibles.length - 1, position))];
+    it?.classList.add("vise");
+    it?.scrollIntoView({ block: "nearest" });
+  }
+  function installer() {
+    ajouterStyle(STYLE2);
+    document.addEventListener("pointerdown", (e) => {
+      if (menu && !menu.contains(e.target)) fermerMenu();
+    }, true);
+    document.addEventListener("scroll", (e) => {
+      if (menu && !menu.contains(e.target)) fermerMenu();
+    }, true);
+    document.addEventListener("keydown", (e) => {
+      if (!menu || !["Escape", "Enter", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const vise = menu.querySelector(".vise:not([hidden])");
+      if (e.key === "Escape") fermerMenu();
+      else if (e.key === "Enter") vise?.click();
+      else viser([...menu.querySelectorAll(".it:not([hidden])")].indexOf(vise) + (e.key === "ArrowDown" ? 1 : -1));
+    }, true);
+  }
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+  var HORS_FILE = ["Annulé", "CAO", "En attente"];
+  var STATUTS = { "À faire": "#D92D20", "En cours": "#1570EF", "En attente": "#7A5AF8", CAO: "#0E9384", Terminé: "#079455", Annulé: "#667085" };
+  function alerte(l, jour) {
+    if (l.Statut === "Terminé" || HORS_FILE.includes(l.Statut)) return "";
+    const limite = enSecondes(l.Deadline), debut = enSecondes(l.Demande_le);
+    if (limite !== null && limite <= jour + SEMAINE) return limite < jour ? "rouge" : "orange";
+    return debut !== null && jour - debut >= 8 * SEMAINE ? "gris" : "";
+  }
+
+  // src/commun/ordre.js
+  function intercaler(avant, apres, n) {
+    const bas = avant ? avant.manualSort || 0 : (apres?.manualSort || 0) - n - 1, haut = apres ? apres.manualSort || 0 : bas + n + 1;
+    return Array.from({ length: n }, (_, i) => bas + (haut - bas) * (i + 1) / (n + 1));
+  }
+
+  // src/commun/clients.js
+  var normaliser = (v) => String(v || "").trim().toLowerCase();
+  var estStartup = (l) => /^startups?$/.test(sansAccents(l.Nom).trim());
+  function startups(labos, equipes) {
+    const parent2 = labos.find(estStartup);
+    return equipes.filter((e) => parent2 && e.Laboratoire === parent2.id && e.Nom);
+  }
+  function laboratoiresProposes(labos, equipes) {
+    const noms = new Set(startups(labos, equipes).map((e) => normaliser(e.Nom)));
+    return labos.filter((l) => !noms.has(normaliser(l.Nom)));
+  }
+
+  // src/commun/dessin.js
+  var dernier = /* @__PURE__ */ new WeakMap();
+  var enCours = false;
+  var enDessin = () => enCours;
+  function redessiner(zone, html) {
+    if (dernier.get(zone) === html) return;
+    dernier.set(zone, html);
+    const champs = () => [...zone.querySelectorAll("[data-saisie]")];
+    const textes = new Map(champs().filter((c) => c.value !== c.defaultValue).map((c) => [c.dataset.saisie, c.value]));
+    const actif = document.activeElement, cle = zone.contains(actif) ? actif.dataset.saisie : null, position = cle && actif.selectionStart;
+    enCours = true;
+    zone.innerHTML = html;
+    enCours = false;
+    for (const c of champs()) {
+      if (textes.has(c.dataset.saisie)) c.value = textes.get(c.dataset.saisie);
+      if (cle && c.dataset.saisie === cle) {
+        c.focus();
+        c.setSelectionRange(position, position);
+      }
+    }
+  }
+
+  // src/devis/creer.js
+  function groupes(planning, labos) {
+    const par = /* @__PURE__ */ new Map();
+    for (const l of planning.filter((x) => x.Devis_Maker)) par.set(l.Laboratoire || 0, [...par.get(l.Laboratoire || 0) || [], l]);
+    return [...par].map(([labo, lignes]) => ({ labo, nom: labos.find((l) => l.id === labo)?.Nom || "(sans laboratoire)", lignes }));
+  }
+  var publicHabituel = (devis, labo) => devis.filter((d) => labo && d.Laboratoire === labo && d.Public).sort((a, b) => b.id - a.id)[0]?.Public || "Interne";
+  async function creerDevis(liste) {
+    const ids = liste.flatMap((d) => d.lignes || []).map((l) => l.id), actions = liste.map(({ champs, lignes }) => ["AddRecord", "Devis", null, { ...champs, ...lignes ? { Lignes_choisies: ["L", ...lignes.map((l) => l.id)] } : {} }]);
+    if (ids.length) {
+      const cochees = new Set((await lireTable("Planning")).filter((l) => l.Devis_Maker).map((l) => l.id));
+      if (!ids.every((id) => cochees.has(id))) throw new ErreurGrist("Ces lignes viennent d'être changées dans le Planning. Recommence avec les lignes à jour.");
+      actions.push(["BulkUpdateRecord", "Planning", ids, { Devis_Maker: ids.map(() => false) }]);
+    }
+    return (await modifier(actions)).slice(0, liste.length);
+  }
+
+  // src/widgets/planning/ajout.js
+  var PIECE = /\.(ipt|sldprt|dxf|stp|step)$/i;
+  var DELAI = 4e3;
+  var VERBES = { dxf: "Découper", stp: "Imprimer", step: "Imprimer" };
+  var pluriel = (n, mot) => `${n} ${mot.split(" ").map((m) => m + (n > 1 ? "s" : "")).join(" ")}`;
+  function designation(fichier) {
+    const type = fichier.match(PIECE)?.[1].toLowerCase(), nom2 = fichier.replace(PIECE, "").trim();
+    return type && nom2 ? `${VERBES[type] || "Usiner"} "${nom2}"` : "";
+  }
+  function creerAjout({ etat: etat2, tableau: tableau2, executer: executer2, ecrire: ecrire2, relire: relire2, editer: editer2, ouvrirPlanning, vider }) {
+    async function creer(designations) {
+      const pour = (valeur) => designations.map(() => valeur), agent = Number(etat2.agent) || 0;
+      const champs = { Statut: pour("À faire"), Demande_le: pour(aujourdhui()), ...designations.some(Boolean) ? { Designation: designations } : {} };
+      const demander = (plus) => executer2([["BulkAddRecord", "Planning", pour(null), { ...champs, ...plus }]]);
+      let ids;
+      try {
+        [ids] = await demander(agent ? { Agent: pour(agent) } : {});
+      } catch (e) {
+        if (!e.refus || !agent) throw e;
+        [ids] = await demander({});
+      }
+      vider();
+      await relire2();
+      if (etat2.agent && !tableau2.visibles().some((l) => l.id === ids[0])) etat2.agent = "";
+      tableau2.afficher();
+      $("zone").scrollTo(0, $("zone").scrollHeight);
+      return ids;
+    }
+    $("ajouter").onclick = async () => {
+      $("ajouter").disabled = true;
+      try {
+        const [id] = await creer([""]);
+        tableau2.choisir(id, "Designation", true);
+        editer2(id, "Designation");
+      } catch (e) {
+        signaler(e);
+      }
+      $("ajouter").disabled = false;
+    };
+    let survols = 0;
+    const avecFichiers = (e) => [...e.dataTransfer?.types || []].includes("Files"), marquer = (oui) => document.body.classList.toggle("depot", oui);
+    const ecouter = (type, f) => document.addEventListener(type, (e) => {
+      if (avecFichiers(e)) {
+        e.preventDefault();
+        f(e);
+      }
+    });
+    ecouter("dragenter", () => {
+      survols++;
+      marquer(true);
+    });
+    ecouter("dragover", (e) => {
+      e.dataTransfer.dropEffect = "copy";
+    });
+    ecouter("dragleave", () => {
+      if (--survols <= 0) {
+        survols = 0;
+        marquer(false);
+      }
+    });
+    ecouter("drop", async (e) => {
+      const noms = [...e.dataTransfer.files].map((f) => f.name), pieces = noms.filter(designation), ignores = noms.length - pieces.length;
+      survols = 0;
+      marquer(false);
+      if (etat2.droits?.lectureSeule !== false) {
+        message("🔒 Lecture seule.");
+        return;
+      }
+      if (!pieces.length) {
+        message("Aucune pièce Inventor (.ipt), SolidWorks (.sldprt), STEP (.stp, .step) ou plan DXF (.dxf) dans ce qui a été déposé.");
+        return;
+      }
+      try {
+        ouvrirPlanning();
+        const ids = await creer(pieces.map(designation));
+        message(`✓ ${pluriel(pieces.length, "pièce ajoutée")} en bas du planning${ignores ? ` (${pluriel(ignores, "fichier ignoré")})` : ""}.`);
+        await chercherDossiers(ids, pieces);
+      } catch (erreur) {
+        signaler(erreur);
+      }
+    });
+    let attente = [];
+    const service = (chemin) => etat2.reglages.adresse_devis ? new URL(chemin, etat2.reglages.adresse_devis) : null;
+    async function demanderDossiers(fichier) {
+      const url = service("/chercher");
+      url.searchParams.set("nom", fichier);
+      const reponse = await fetch(url, { signal: AbortSignal.timeout(DELAI) });
+      if (!reponse.ok) throw new Error(`service local : ${reponse.status}`);
+      return (await reponse.json()).dossiers || [];
+    }
+    function ouvrirFenetre() {
+      const url = service("/trouver");
+      for (const { fichier } of attente) url.searchParams.append("n", fichier);
+      return Boolean(window.open(url, "atelier_arbo", "width=480,height=200"));
+    }
+    async function chercherDossiers(ids, fichiers) {
+      if (!service("/")) return;
+      attente = [...attente, ...ids.map((id, i) => ({ id, fichier: fichiers[i] }))];
+      try {
+        const trouves = {};
+        for (const { fichier } of attente) trouves[fichier] = await demanderDossiers(fichier);
+        await remplir(trouves);
+      } catch (e) {
+        console.warn("Appel direct du service local :", e);
+        if (!ouvrirFenetre()) {
+          $("arborescence").hidden = false;
+          message("Clique sur « 📂 Remplir l'arborescence » pour chercher les dossiers des pièces.");
+        }
+      }
+    }
+    async function remplir(trouves) {
+      const pieces = attente.map((p) => ({ ...p, dossiers: trouves[p.fichier] || [] })), avec = pieces.filter((p) => p.dossiers.length);
+      const plusieurs = avec.filter((p) => p.dossiers.length > 1).map((p) => p.fichier), absents = pieces.filter((p) => !p.dossiers.length).map((p) => p.fichier);
+      attente = [];
+      $("arborescence").hidden = true;
+      if (avec.length && !await ecrire2([["BulkUpdateRecord", "Planning", avec.map((p) => p.id), { Arborescence: avec.map((p) => p.dossiers[0]) }]])) return;
+      const phrases = [
+        plusieurs.length && `Plusieurs dossiers possibles pour ${plusieurs.join(", ")} : le premier a été pris, vérifie l'arborescence.`,
+        absents.length && `Dossier introuvable pour ${absents.join(", ")} : arborescence à compléter.`
+      ].filter(Boolean);
+      message(phrases.length ? "⚠ " + phrases.join(" ") : `✓ Arborescence remplie pour ${pluriel(avec.length, "pièce")}.`, phrases.length ? 1e4 : void 0);
+    }
+    $("arborescence").onclick = () => {
+      if (!ouvrirFenetre()) message("Le navigateur bloque la fenêtre : autorise les fenêtres surgissantes pour Grist.");
+    };
+    addEventListener("message", (e) => {
+      if (e.data?.atelier === "arborescence" && e.data.res && attente.length && e.origin === service("/")?.origin) remplir(e.data.res);
+    });
+  }
+
+  // src/devis/modele.js
+  var SERVICES = ["Prestation de fabrication", "Libre-service au protolab", "Prestation de BE (discussion, CAO)"];
+  var FORFAIT = "Forfait";
+  var TYPES = [...SERVICES, FORFAIT, "Achats externes"];
+  var SANS_LIVRAISON = [FORFAIT, SERVICES[2]];
+
+  // src/widgets/planning/colonnes.js
+  var BASE = [
+    { id: "Devis_Maker", titre: "Devis", largeur: 54, type: "case", centre: true },
+    { id: "Statut", titre: "Statut", largeur: 96, type: "statut", centre: true },
+    { id: "Porteur", titre: "Porteur", largeur: 164, type: "ref", table: "Porteurs", centre: true },
+    { id: "Projet", titre: "Projet", largeur: 171, type: "texte", centre: true },
+    { id: "Designation", titre: "Désignation", largeur: 380, type: "texte" },
+    { id: "Quantite", titre: "Quantité", largeur: 70, type: "nombre", centre: true },
+    { id: "Dossier", titre: "📂", largeur: 40, type: "lien", centre: true, fixe: true },
+    { id: "Arborescence", titre: "Arborescence", largeur: 300, type: "texte" },
+    { id: "Agent", titre: "Agent", largeur: 100, type: "ref", table: "Agents", centre: true },
+    { id: "Laboratoire", titre: "Laboratoire", largeur: 120, type: "ref", table: "Laboratoires", centre: true },
+    { id: "Equipe", titre: "Équipe", largeur: 120, type: "ref", table: "Equipes", centre: true },
+    { id: "Deadline", titre: "Deadline", largeur: 100, type: "date", centre: true },
+    { id: "Sortie_estimee", titre: "Sortie estimée (FIFO)", largeur: 140, type: "date", centre: true, fixe: true }
+  ];
+  var SUPPLEMENT = [
+    { id: "Demande_le", titre: "Demandé le", largeur: 100, type: "date", centre: true },
+    { id: "Termine_le", titre: "Terminé le", largeur: 100, type: "date", centre: true },
+    { id: "Delai_jours", titre: "Délai (semaines)", largeur: 110, type: "nombre", centre: true },
+    { id: "Duree", titre: "Durée (h)", largeur: 80, type: "nombre", centre: true, heures: true },
+    { id: "Reference", titre: "Type de prestation", largeur: 200, type: "choix", choix: TYPES },
+    { id: "Prix_manuel", titre: "Prix unitaire manuel (€)", largeur: 130, type: "nombre", centre: true },
+    { id: "Numero_devis", titre: "N° devis", largeur: 130, type: "texte", centre: true, fixe: true },
+    { id: "Annee", titre: "Année", largeur: 70, type: "nombre", centre: true, fixe: true }
+  ];
+  var POIGNEE = { id: "_poignee", titre: "", largeur: 26, type: "poignee", fixe: true };
+  var CROIX = { id: "_croix", titre: "", largeur: 34, type: "croix", fixe: true };
+  var GROUPES = { "Colonnes du planning": BASE, "Colonnes supplémentaires": SUPPLEMENT };
+  var TOUTES = [...BASE, ...SUPPLEMENT];
+  var PAR_DEFAUT = BASE.map((c) => c.id).filter((id) => id !== "Sortie_estimee");
+  function colonnesAffichees(choisies, gestion) {
+    const donnees = TOUTES.filter((c) => choisies.includes(c.id) && (gestion || c.id !== "Devis_Maker"));
+    return gestion ? [POIGNEE, ...donnees, CROIX] : donnees;
+  }
+  var adresse = (v) => String(v || "").match(/(https?:\/\/\S+)\s*$/)?.[1] || "";
+  var nombreTexte = (v) => v == null || v === "" ? "" : String(Math.round(v * 100) / 100).replace(".", ",");
+  function texteCase(ligne2, c, refs) {
+    const v = ligne2[c.id];
+    if (c.type === "ref") return v ? String(refs[c.table].find((l) => l.id === v)?.Nom ?? "#" + v) : "";
+    if (c.type === "date") return formaterDate(v);
+    if (c.type === "nombre") return nombreTexte(v);
+    if (c.type === "case") return v ? "oui" : "non";
+    if (c.type === "lien") return adresse(v);
+    return String(v ?? "");
+  }
+  var parmi = (liste, texte) => liste.find((x) => sansAccents(x).trim() === sansAccents(texte).trim());
+  function lireSaisie(c, texte, refs) {
+    const t = String(texte).trim();
+    const verifier = (v, raison) => {
+      if (v === null || v === void 0) throw new Error(raison);
+      return v;
+    };
+    if (c.type === "texte") return String(texte).replace(/\s*\r?\n\s*/g, " ");
+    if (c.type === "case") return /^(oui|vrai|true|1|x)$/i.test(t);
+    if (c.type === "statut") return verifier(parmi(Object.keys(STATUTS), t), `Statut inconnu : ${t || "(vide)"}`);
+    if (t === "") return c.type === "ref" ? 0 : c.type === "choix" ? "" : null;
+    if (c.type === "nombre") return verifier(c.heures ? lireHeures(t) ?? lireNombre(t) : lireNombre(t), `Nombre invalide : ${t}`);
+    if (c.type === "date") return verifier(lireDate(t), `Date invalide : ${t}`);
+    if (c.type === "choix") return verifier(parmi(c.choix, t), `Valeur inconnue : ${t}`);
+    if (c.type === "ref") {
+      const nom2 = parmi(refs[c.table].map((l) => String(l.Nom ?? "")), t);
+      return verifier(refs[c.table].find((l) => String(l.Nom ?? "") === nom2)?.id, `« ${t} » n'existe pas dans la table ${c.table}.`);
+    }
+    throw new Error("Cette colonne ne se modifie pas.");
+  }
+  var valeurVide = (c) => ({ ref: 0, texte: "", choix: "" })[c.type] ?? null;
+
+  // src/widgets/planning/barre.js
+  var ORDRE = ["À faire", "En cours", "CAO", "En attente", "Terminé", "Annulé"];
+  function creerBarre({ etat: etat2, afficher: afficher3 }) {
+    const recherche = champRecherche($("recherche"), (v) => {
+      etat2.recherche = v;
+      afficher3();
+    });
+    function garderStatuts(statuts) {
+      etat2.statuts = statuts;
+      preferences.ecrire("pl_st", statuts);
+    }
+    $("statuts").onclick = (e) => {
+      const s = e.target.dataset.statut;
+      if (!s) return;
+      garderStatuts(e.altKey || e.metaKey ? [s] : etat2.statuts.includes(s) ? etat2.statuts.filter((x) => x !== s) : [...etat2.statuts, s]);
+      afficher3();
+    };
+    $("agent").onchange = (e) => {
+      etat2.agent = e.target.value;
+      preferences.ecrire("pl_ag", etat2.agent);
+      afficher3();
+    };
+    const panneau = $("panneau");
+    function dessinerPanneau() {
+      panneau.innerHTML = Object.entries(GROUPES).map(([titre, cols]) => `<div class="tt">${titre}</div>` + cols.map((c) => `<label><input type="checkbox" value="${c.id}"${etat2.colonnes.includes(c.id) ? " checked" : ""}> ${echapper(c.titre)}${c.fixe ? " <small>(lecture)</small>" : ""}</label>`).join("")).join("") + `<button id="colonnes-defaut">↺ Colonnes par défaut</button>`;
+    }
+    function garderColonnes(colonnes) {
+      etat2.colonnes = colonnes;
+      preferences.ecrire("pl_cols2", colonnes);
+      afficher3();
+    }
+    $("colonnes").onclick = () => {
+      if (!panneau.hidden) {
+        panneau.hidden = true;
+        return;
+      }
+      dessinerPanneau();
+      panneau.hidden = false;
+      const r = $("colonnes").getBoundingClientRect();
+      panneau.style.top = r.bottom + 4 + "px";
+      panneau.style.left = Math.max(8, Math.min(r.left, innerWidth - panneau.offsetWidth - 8)) + "px";
+    };
+    panneau.onchange = (e) => garderColonnes(e.target.checked ? [...etat2.colonnes, e.target.value] : etat2.colonnes.filter((c) => c !== e.target.value));
+    panneau.onclick = (e) => {
+      if (e.target.id === "colonnes-defaut") {
+        garderColonnes(PAR_DEFAUT);
+        dessinerPanneau();
+      }
+    };
+    document.addEventListener("pointerdown", (e) => {
+      if (!panneau.contains(e.target) && e.target !== $("colonnes")) panneau.hidden = true;
+    });
+    return {
+      afficher() {
+        const agents = etat2.refs.Agents.filter((a) => a.Nom && (!a.Supprime || String(a.id) === etat2.agent)).sort((a, b) => a.Nom.localeCompare(b.Nom));
+        if (etat2.agent && etat2.agent !== "-" && !agents.some((a) => String(a.id) === etat2.agent)) etat2.agent = "";
+        redessiner($("statuts"), ORDRE.map((s) => `<button class="chip${etat2.statuts.includes(s) ? " on" : ""}" data-statut="${s}"${etat2.statuts.includes(s) ? ` style="background:${STATUTS[s]}"` : ""} title="Alt+clic : seulement ce statut">${s}</button>`).join(""));
+        redessiner($("agent"), [["", "Tous les agents"], ["-", "Non affecté"], ...agents.map((a) => [String(a.id), a.Nom])].map(([v, t]) => `<option value="${v}"${v === etat2.agent ? " selected" : ""}>${echapper(t)}</option>`).join(""));
+        $("agent").value = etat2.agent;
+        $("colonnes").hidden = !etat2.droits.proprietaire;
+      },
+      /** Rend visibles les demandes « À faire » qu'on vient d'ajouter. */
+      vider() {
+        if (etat2.recherche) recherche.vider();
+        if (etat2.statuts.length && !etat2.statuts.includes("À faire")) garderStatuts([...etat2.statuts, "À faire"]);
+      }
+    };
+  }
+
+  // src/widgets/planning/coherence.js
+  var nom = (l) => String(l?.Nom || "").trim().toLowerCase();
+  var PREMIERE_ANNEE = 2026;
+  var DERNIERE_ANNEE = 2045;
+  function actionsStartups(planning, equipes, labos) {
+    const actions = [], completes = equipes.map((e) => {
+      const ligne2 = !e.Laboratoire && planning.find((l) => l.Equipe === e.id && l.Laboratoire);
+      if (!ligne2) return e;
+      actions.push(["UpdateRecord", "Equipes", e.id, { Laboratoire: ligne2.Laboratoire }]);
+      return { ...e, Laboratoire: ligne2.Laboratoire };
+    });
+    const parent2 = labos.find(estStartup), jeunes = new Map(startups(labos, completes).map((e) => [nom(e), e.id]));
+    const noms = new Map(labos.map((l) => [l.id, nom(l)])), laboDe = new Map(completes.map((e) => [e.id, e.Laboratoire]));
+    for (const l of planning) {
+      const startup = l.Laboratoire && l.Laboratoire !== parent2?.id && jeunes.get(noms.get(l.Laboratoire));
+      if (startup) actions.push(["UpdateRecord", "Planning", l.id, { Laboratoire: parent2.id, Equipe: startup }]);
+      else if (!l.Laboratoire && l.Equipe && laboDe.get(l.Equipe)) actions.push(["UpdateRecord", "Planning", l.id, { Laboratoire: laboDe.get(l.Equipe) }]);
+    }
+    return actions;
+  }
+  var refuse = false;
+  async function accorderStartups(planning, equipes, labos) {
+    const actions = refuse ? [] : actionsStartups(planning, equipes, labos);
+    if (!actions.length) return;
+    try {
+      await modifier(actions);
+    } catch (e) {
+      refuse = Boolean(e.refus);
+      console.warn("Startups :", e);
+    }
+  }
+  async function completerTables(annee = (/* @__PURE__ */ new Date()).getFullYear()) {
+    const [agents, connectes, labos, activite] = await Promise.all(["Agents", "Agent_connecte", "Laboratoires", "Activite_labo"].map(lireTable));
+    const manquants = agents.map((a) => a.id).filter((id) => !connectes.some((c) => c.Agent === id)), actions = [];
+    const connues = new Set(activite.map((a) => `${a.Annee}|${a.Laboratoire}`)), nouvelles = [];
+    for (let a = PREMIERE_ANNEE; a <= Math.max(annee + 1, DERNIERE_ANNEE); a++) for (const l of labos) if (!connues.has(`${a}|${l.id}`)) nouvelles.push([a, l.id]);
+    if (manquants.length) actions.push(["BulkAddRecord", "Agent_connecte", manquants.map(() => null), { Agent: manquants }]);
+    if (nouvelles.length) actions.push(["BulkAddRecord", "Activite_labo", nouvelles.map(() => null), { Annee: nouvelles.map((n) => n[0]), Laboratoire: nouvelles.map((n) => n[1]) }]);
+    if (actions.length) await modifier(actions);
+  }
+
+  // src/widgets/planning/droits.js
+  var EMAIL = /@/;
+  async function lireDroits() {
+    const parametres = await lireTable("Parametres").catch((e) => {
+      if (e.refus) return null;
+      throw e;
+    });
+    const [projets, gestion, terminees2, agents, connecte] = await Promise.all([
+      peutLire("Acces_projets"),
+      peutLire("Devis"),
+      peutLire("Acces_terminees"),
+      lireSiPermis("Agents"),
+      lireSiPermis("Agent_connecte")
+    ]);
+    const proprietaire = parametres !== null, reglage = parametres?.find((l) => l.Cle === "editors");
+    const moi = !proprietaire && connecte.length === 1 ? connecte[0].Agent || null : null;
+    const affecte = gestion || agents.find((a) => a.id === moi)?.Peut_affecter === true;
+    return {
+      proprietaire,
+      gestion,
+      terminees: terminees2,
+      cao: proprietaire || projets,
+      lectureSeule: !agents.some((a) => typeof a.Email === "string" && EMAIL.test(a.Email)),
+      statutEnBas: reglage ? Boolean(reglage.Actif) : true,
+      agent: affecte ? null : moi
+    };
+  }
+
+  // src/widgets/planning/edition.js
+  var AJOUTABLES = ["Porteurs", "Laboratoires", "Equipes"];
+  var AU_CLIC = ["statut", "choix", "ref", "date"];
+  var FLECHES = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  function creerEdition({ etat: etat2, tableau: tableau2, statut: statut2, ecrire: ecrire2, annuler: annuler2, afficher: afficher3 }) {
+    const ligne2 = (id) => etat2.lignes.find((l) => l.id === id);
+    const modifierCase = (id, col, valeur) => ecrire2([["UpdateRecord", "Planning", id, { [col]: valeur }]]);
+    const modifiable = (c) => c && !c.fixe && !etat2.droits.lectureSeule;
+    function proposees(l, c) {
+      const { Laboratoires, Equipes } = etat2.refs, toutes = etat2.refs[c.table];
+      const liste = {
+        Agents: () => toutes.filter((a) => !a.Supprime),
+        Laboratoires: () => laboratoiresProposes(Laboratoires, Equipes),
+        Equipes: () => l.Laboratoire ? toutes.filter((e) => e.Laboratoire === l.Laboratoire) : toutes
+      }[c.table]?.() || toutes;
+      return toutes.filter((r) => liste.includes(r) || r.id === l[c.id]);
+    }
+    function menuReference(td, l, c) {
+      const choix = proposees(l, c).map((r) => ({ valeur: r.id, texte: String(r.Nom || "(sans nom)") })).sort((a, b) => a.texte.localeCompare(b.texte));
+      const creer = async (Nom) => {
+        try {
+          await modifierCase(l.id, c.id, await ajouter(c.table, { Nom, ...c.table === "Equipes" && l.Laboratoire ? { Laboratoire: l.Laboratoire } : {} }));
+        } catch (e) {
+          signaler(e);
+        }
+      };
+      ouvrirMenu(td, [{ valeur: 0, texte: "(vide)" }, ...choix], (v) => modifierCase(l.id, c.id, v), { actuel: l[c.id] || 0, filtre: true, ajouter: AJOUTABLES.includes(c.table) ? creer : null });
+    }
+    function editer2(id, col, premier) {
+      const c = tableau2.colonne(col), l = ligne2(id), td = tableau2.cellule(id, col);
+      if (!modifiable(c) || !l || !td || etat2.edition) return;
+      if (c.type === "case") modifierCase(id, col, !l[col]);
+      else if (c.type === "statut") statut2.ouvrirMenu(td, id);
+      else if (c.type === "choix") ouvrirMenu(td, [{ valeur: "", texte: "(vide)" }, ...c.choix.map((t) => ({ valeur: t, texte: t }))], (v) => modifierCase(id, col, v), { actuel: l[col] || "" });
+      else if (c.type === "ref") menuReference(td, l, c);
+      else saisir(td, l, c, premier);
+    }
+    function saisir(td, l, c, premier) {
+      const champ = document.createElement("input"), date = c.type === "date", depart = date ? dateIso(l[c.id]) : c.type === "nombre" ? String(l[c.id] ?? "").replace(".", ",") : String(l[c.id] ?? "");
+      etat2.edition = true;
+      champ.type = date ? "date" : "text";
+      champ.value = premier ?? depart;
+      td.classList.add("saisie");
+      td.replaceChildren(champ);
+      champ.focus();
+      if (premier === void 0 && !date) champ.select();
+      let fini = false;
+      function finir(garder, deplacement) {
+        if (fini) return;
+        fini = true;
+        etat2.edition = false;
+        if (garder && champ.value !== depart) {
+          try {
+            modifierCase(l.id, c.id, lireSaisie(c, champ.value, etat2.refs));
+          } catch (e) {
+            message(e.message);
+          }
+        }
+        tableau2.restaurer(l.id, c.id);
+        afficher3();
+        if (deplacement) tableau2.deplacer(...deplacement);
+        else tableau2.marquer();
+      }
+      champ.addEventListener("keydown", (e) => {
+        const suite = { Enter: [true, [1, 0]], Tab: [true, [0, e.shiftKey ? -1 : 1]], Escape: [false] }[e.key];
+        e.stopPropagation();
+        if (suite) {
+          e.preventDefault();
+          finir(...suite);
+        }
+      });
+      champ.addEventListener("blur", () => finir(true));
+    }
+    const cliquer2 = (id, col, deja, surCoche) => {
+      if (surCoche || deja && AU_CLIC.includes(tableau2.colonne(col).type)) editer2(id, col);
+    };
+    $("lignes").addEventListener("dblclick", (e) => {
+      const td = e.target.closest("td[data-col]");
+      if (td && !menuOuvert() && tableau2.colonne(td.dataset.col).type !== "case") editer2(Number(td.parentElement.dataset.id), td.dataset.col);
+    });
+    const horsTableau = (e) => etat2.onglet !== "plan" || etat2.edition || menuOuvert() || e.target.matches?.("input:not([type=checkbox]),select,textarea");
+    document.addEventListener("keydown", (e) => {
+      if (horsTableau(e)) return;
+      const commande = e.ctrlKey || e.metaKey, c = tableau2.colonne(etat2.colonne);
+      if (commande && !e.shiftKey && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        annuler2();
+        return;
+      }
+      if (commande || e.altKey || etat2.choisie === null || !c || !tableau2.rangee(etat2.choisie)) return;
+      const suite = () => {
+        if (FLECHES[e.key]) return () => tableau2.deplacer(...FLECHES[e.key]);
+        if (e.key === "Tab") return () => tableau2.deplacer(0, e.shiftKey ? -1 : 1);
+        if (e.key === "Enter" || e.key === " " && c.type === "case") return () => editer2(etat2.choisie, c.id);
+        if (["Delete", "Backspace"].includes(e.key) && modifiable(c) && !["case", "statut"].includes(c.type)) return () => modifierCase(etat2.choisie, c.id, valeurVide(c));
+        if (e.key.length === 1 && ["texte", "nombre"].includes(c.type)) return () => editer2(etat2.choisie, c.id, e.key);
+        return null;
+      };
+      const action = suite();
+      if (action) {
+        e.preventDefault();
+        action();
+      }
+    });
+    const caseActive = (e) => horsTableau(e) || etat2.choisie === null ? null : { l: ligne2(etat2.choisie), c: tableau2.colonne(etat2.colonne) };
+    document.addEventListener("copy", (e) => {
+      const { l, c } = caseActive(e) || {};
+      if (!l || !c || c.id.startsWith("_")) return;
+      e.clipboardData.setData("text/plain", texteCase(l, c, etat2.refs));
+      e.preventDefault();
+      tableau2.cellule(l.id, c.id)?.animate([{ background: "#D1FADF" }, {}], 600);
+    });
+    document.addEventListener("paste", (e) => {
+      const { l, c } = caseActive(e) || {};
+      if (!l || !modifiable(c)) return;
+      e.preventDefault();
+      try {
+        const valeur = lireSaisie(c, e.clipboardData.getData("text/plain").replace(/\r?\n$/, ""), etat2.refs);
+        if (c.type === "statut") statut2.changer(l.id, valeur);
+        else modifierCase(l.id, c.id, valeur);
+      } catch (erreur) {
+        message(erreur.message);
+      }
+    });
+    return { editer: editer2, cliquer: cliquer2 };
+  }
+
+  // src/widgets/planning/gestes.js
+  var BORD = 40;
+  var PAS = 18;
+  function creerGestes({ etat: etat2, tableau: tableau2, ecrire: ecrire2, cliquer: cliquer2, supprimer: supprimer2, afficher: afficher3 }) {
+    const corps = $("lignes"), rangeeDe = (e) => e.target.closest?.("tr[data-id]"), idDe = (tr) => Number(tr.dataset.id);
+    const ligne2 = (id) => etat2.lignes.find((l) => l.id === id);
+    let ancre = null, avalerClic = false;
+    function grouper(id, e) {
+      const visibles = tableau2.visibles().map((l) => l.id), depart = ancre ?? etat2.choisie;
+      if (e.shiftKey) {
+        const [a, b] = [visibles.indexOf(depart), visibles.indexOf(id)].sort((x, y) => x - y);
+        if (a < 0) return;
+        etat2.groupe = new Set(visibles.slice(a, b + 1));
+      } else {
+        if (!etat2.groupe.size && etat2.choisie !== null && etat2.choisie !== id) etat2.groupe.add(etat2.choisie);
+        if (!etat2.groupe.delete(id)) etat2.groupe.add(id);
+        ancre = id;
+      }
+      if (etat2.groupe.size > 1) message(`${etat2.groupe.size} lignes sélectionnées : glisse la poignée ⋮⋮ de l'une d'elles pour les déplacer ensemble. Échap pour désélectionner.`);
+    }
+    corps.addEventListener("click", (e) => {
+      const td = e.target.closest("td[data-col]");
+      if (avalerClic || !td || e.target.closest("a")) return;
+      const id = idDe(td.parentElement), { col } = td.dataset, deja = etat2.choisie === id && etat2.colonne === col;
+      if (e.target.closest(".croix")) {
+        if (e.detail < 2) supprimer2(id);
+        return;
+      }
+      if (etat2.droits.gestion && (e.ctrlKey || e.metaKey || e.shiftKey)) {
+        e.preventDefault();
+        grouper(id, e);
+        getSelection().removeAllRanges();
+        tableau2.choisir(id, col);
+        return;
+      }
+      etat2.groupe.clear();
+      ancre = id;
+      if (e.target.type === "checkbox") e.preventDefault();
+      tableau2.choisir(id, col);
+      cliquer2(id, col, deja, e.target.type === "checkbox");
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && etat2.groupe.size && !etat2.edition) {
+        etat2.groupe.clear();
+        tableau2.marquer();
+      }
+    });
+    let glisse = null;
+    const effacer = () => corps.querySelectorAll(".avant,.apres").forEach((t) => t.classList.remove("avant", "apres"));
+    function terminer() {
+      glisse = null;
+      etat2.glisse = false;
+      effacer();
+      corps.querySelectorAll(".glisse").forEach((t) => t.classList.remove("glisse"));
+    }
+    corps.addEventListener("dragstart", (e) => {
+      const tr = e.target.closest?.("td.poignee")?.parentElement;
+      if (!tr || etat2.droits.lectureSeule) {
+        e.preventDefault();
+        return;
+      }
+      const id = idDe(tr);
+      glisse = etat2.groupe.size > 1 && etat2.groupe.has(id) ? tableau2.visibles().map((l) => l.id).filter((x) => etat2.groupe.has(x)) : [id];
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/x-ligne", glisse.join(","));
+      e.dataTransfer.setDragImage(tr, 20, 15);
+      etat2.glisse = true;
+      setTimeout(() => glisse?.forEach((x) => tableau2.rangee(x)?.classList.add("glisse")), 0);
+    });
+    corps.addEventListener("dragover", (e) => {
+      if (!glisse) return;
+      e.preventDefault();
+      effacer();
+      const tr = rangeeDe(e), r = tr?.getBoundingClientRect();
+      if (tr && !glisse.includes(idDe(tr))) tr.classList.add(e.clientY < r.top + r.height / 2 ? "avant" : "apres");
+    });
+    corps.addEventListener("dragend", () => {
+      terminer();
+      afficher3();
+    });
+    corps.addEventListener("drop", async (e) => {
+      const ids = glisse, tr = rangeeDe(e);
+      if (!ids) return;
+      e.preventDefault();
+      const avant = tr?.classList.contains("avant");
+      terminer();
+      if (!tr || ids.includes(idDe(tr))) return;
+      const autres = tableau2.visibles().filter((l) => !ids.includes(l.id)), k = autres.findIndex((l) => l.id === idDe(tr)) + (avant ? 0 : 1);
+      const manualSort = intercaler(autres[k - 1], autres[k], ids.length);
+      if (await ecrire2([["BulkUpdateRecord", "Planning", ids, { manualSort }]]) && ids.length > 1) message(`✓ ${ids.length} lignes déplacées ensemble.`);
+    });
+    let recopie = null;
+    const surCarre = (e) => {
+      const td = corps.querySelector("td.remp"), r = td?.getBoundingClientRect();
+      return r && e.clientX >= r.right - 10 && e.clientX <= r.right + 5 && e.clientY >= r.bottom - 10 && e.clientY <= r.bottom + 5 ? td : null;
+    };
+    const demarquer = () => corps.querySelectorAll(".cible").forEach((t) => t.classList.remove("cible"));
+    document.addEventListener("pointerdown", (e) => {
+      const td = !e.button && !etat2.edition && surCarre(e);
+      if (!td) return;
+      e.preventDefault();
+      e.stopPropagation();
+      recopie = { id: idDe(td.parentElement), col: td.dataset.col, ids: [] };
+      document.body.classList.add("recopie");
+    }, true);
+    document.addEventListener("mousedown", (e) => {
+      if (recopie) e.preventDefault();
+    }, true);
+    document.addEventListener("pointermove", (e) => {
+      if (!recopie) {
+        document.body.classList.toggle("sur-carre", !e.buttons && Boolean(surCarre(e)));
+        return;
+      }
+      const tr = document.elementFromPoint(e.clientX, e.clientY)?.closest("#lignes tr[data-id]");
+      if (tr) {
+        const ids = tableau2.visibles().map((l) => l.id), a = ids.indexOf(recopie.id), b = ids.indexOf(idDe(tr));
+        recopie.ids = a < 0 || b < 0 ? [] : b > a ? ids.slice(a + 1, b + 1) : ids.slice(b, a);
+        demarquer();
+        for (const id of recopie.ids) tableau2.cellule(id, recopie.col)?.classList.add("cible");
+      }
+      const zone = $("zone"), r = zone.getBoundingClientRect();
+      if (e.clientY > r.bottom - BORD) zone.scrollTop += PAS;
+      else if (e.clientY < r.top + BORD + 20) zone.scrollTop -= PAS;
+    });
+    document.addEventListener("pointercancel", () => {
+      recopie = null;
+      demarquer();
+      document.body.classList.remove("recopie");
+    });
+    document.addEventListener("pointerup", async () => {
+      if (!recopie) return;
+      const { id, col, ids } = recopie, source = ligne2(id);
+      recopie = null;
+      demarquer();
+      document.body.classList.remove("recopie");
+      avalerClic = true;
+      setTimeout(() => {
+        avalerClic = false;
+      }, 50);
+      if (!ids.length || !source) return;
+      const valeur = source[col] ?? null, champs = { [col]: ids.map(() => valeur) };
+      if (col === "Statut") {
+        if (valeur === "Terminé") {
+          message("« Terminé » demande le temps passé : change le statut ligne par ligne.");
+          return;
+        }
+        champs.Termine_le = ids.map((x) => ligne2(x)?.Statut === "Terminé" ? null : ligne2(x)?.Termine_le ?? null);
+      }
+      if (await ecrire2([["BulkUpdateRecord", "Planning", ids, champs]]))
+        message(`${tableau2.colonne(col).titre} recopié sur ${ids.length} ligne${ids.length > 1 ? "s" : ""} (Ctrl+Z pour annuler).`);
+    });
+  }
+
+  // src/widgets/planning/statut.js
+  function creerStatut({ etat: etat2, ecrire: ecrire2 }) {
+    let aFinir = null;
+    const ligne2 = (id) => etat2.lignes.find((l) => l.id === id), nomDe = (l) => l.Designation || "sans désignation";
+    function menu2(ancre, id) {
+      const l = ligne2(id);
+      if (!l || etat2.droits.lectureSeule) return;
+      const proposes = Object.keys(STATUTS).filter((s) => s !== "CAO" || etat2.droits.cao || l.Statut === s);
+      ouvrirMenu(ancre, proposes.map((s) => ({ valeur: s, texte: s, couleur: STATUTS[s] })), (s) => changer(id, s), { actuel: l.Statut });
+    }
+    function changer(id, nouveau) {
+      const l = ligne2(id);
+      if (!l || l.Statut === nouveau) return;
+      if (nouveau !== "Terminé") {
+        ecrire2([["UpdateRecord", "Planning", id, { Statut: nouveau, ...l.Statut === "Terminé" ? { Termine_le: null } : {} }]]);
+        return;
+      }
+      aFinir = id;
+      $("fin").hidden = false;
+      $("fin-nom").textContent = `Temps passé pour « ${nomDe(l)} »`;
+      $("fin-temps").value = "";
+      $("fin-temps").focus();
+    }
+    function fermer() {
+      aFinir = null;
+      $("fin").hidden = true;
+    }
+    $("fin").onsubmit = async (e) => {
+      e.preventDefault();
+      const l = ligne2(aFinir), heures = lireHeures($("fin-temps").value);
+      if (!l) {
+        fermer();
+        message("Cette ligne n'existe plus.");
+        return;
+      }
+      if (heures === null) {
+        message("Indique le temps passé : 0,5 · 1h30 · 45min. Le statut n'a pas changé.");
+        $("fin-temps").select();
+        return;
+      }
+      const Duree = Math.round(heures * 100) / 100;
+      if (await ecrire2([["UpdateRecord", "Planning", l.id, { Duree, Statut: "Terminé", Termine_le: aujourdhui() }]])) {
+        if (aFinir === l.id) fermer();
+        message(`✓ « ${nomDe(l)} » terminé, ${String(Duree).replace(".", ",")} h enregistrées.`);
+      }
+    };
+    $("fin-annuler").onclick = fermer;
+    $("fin").addEventListener("keydown", (e) => {
+      if (e.key === "Escape") fermer();
+    });
+    $("statut").onclick = () => {
+      if (etat2.choisie !== null) menu2($("statut"), etat2.choisie);
+    };
+    function afficher3(visible) {
+      const l = visible ? ligne2(etat2.choisie) : null, b = $("statut");
+      b.hidden = etat2.droits.lectureSeule || !etat2.droits.statutEnBas;
+      b.disabled = !l;
+      b.innerHTML = l ? echapper(l.Statut || "—") + " ▾" : "Sélectionne une ligne";
+      b.style.background = l ? STATUTS[l.Statut] || "#667085" : "";
+      b.title = l?.Designation || "Statut de la ligne sélectionnée";
+    }
+    return { ouvrirMenu: menu2, changer, afficher: afficher3 };
+  }
+
+  // src/widgets/planning/tableau.js
+  var LARGEUR_MIN = 36;
+  var LARGEUR_MAX = 900;
+  var CHERCHEES = ["Designation", "Projet", "Arborescence"];
+  var REFS = { Porteur: "Porteurs", Laboratoire: "Laboratoires", Equipe: "Equipes", Agent: "Agents" };
+  function filtrer(lignes, { statuts, agent, recherche }, refs) {
+    const noms = Object.entries(REFS).map(([col, table]) => [col, new Map(refs[table].map((l) => [l.id, l.Nom]))]);
+    return lignes.filter((l) => (!statuts.length || statuts.includes(l.Statut || "")) && (!agent || (agent === "-" ? !l.Agent : String(l.Agent) === agent)) && (!recherche.trim() || correspond([...CHERCHEES.map((c) => l[c]), ...noms.map(([col, m]) => m.get(l[col]))].join(" "), recherche)));
+  }
+  function creerTableau({ etat: etat2, surSelection }) {
+    const corps = $("lignes"), largeurs = preferences.lire("pl_larg", {});
+    const largeur = (c) => largeurs[c.id] || c.largeur;
+    const colonnes = () => colonnesAffichees(etat2.colonnes, etat2.droits.gestion);
+    const colonne = (id) => colonnes().find((c) => c.id === id);
+    const visibles = () => filtrer(etat2.lignes, etat2, etat2.refs);
+    const rangee = (id) => corps.querySelector(`tr[data-id="${id}"]`);
+    const cellule = (id, col) => rangee(id)?.querySelector(`td[data-col="${col}"]`);
+    function caseHtml(l, c) {
+      const v = l[c.id], pastille = (texte, couleur, classe = "", bulle = "") => `<span class="pastille ${classe}" title="${bulle}" style="background:${couleur}">${echapper(texte)}</span>`;
+      if (c.type === "poignee") return "⋮⋮";
+      if (c.type === "croix") return `<button class="croix" title="Supprimer la ligne">✕</button>`;
+      if (c.type === "case") return `<input type="checkbox" tabindex="-1"${v ? " checked" : ""}>`;
+      if (c.type === "statut") return v ? pastille(v, STATUTS[v] || "#667085") : "";
+      if (c.type === "lien") return adresse(v) ? `<a href="${echapper(adresse(v))}" target="_blank" rel="noopener" title="Ouvrir le dossier">📂</a>` : "";
+      return (c.id === "Designation" && l.Programme === "Fusion" ? pastille("Fusion", "#2E9E4F", "fusion", "Programmé dans Fusion") : "") + echapper(texteCase(l, c, etat2.refs));
+    }
+    function afficherEntetes() {
+      const cols = colonnes();
+      $("largeurs").innerHTML = cols.map((c) => `<col style="width:${largeur(c)}px">`).join("");
+      $("tableau").style.width = cols.reduce((s, c) => s + largeur(c), 0) + "px";
+      redessiner($("entetes"), cols.map((c) => `<th data-col="${c.id}" class="${c.centre ? "c" : ""}" title="${echapper(c.titre)}"><span>${echapper(c.titre)}</span><i title="Glisser pour régler la largeur · double-clic : ajuster au contenu"></i></th>`).join(""));
+    }
+    function afficher3() {
+      const cols = colonnes(), lignes = visibles(), jour = aujourdhui();
+      afficherEntetes();
+      $("nombre").textContent = `${lignes.length} ligne${lignes.length > 1 ? "s" : ""}`;
+      const classes = (c) => [c.centre && "c", c.fixe && "ro", c.type === "poignee" && "poignee"].filter(Boolean).join(" ");
+      redessiner(corps, lignes.map((l) => `<tr data-id="${l.id}" class="${alerte(l, jour)}">${cols.map((c) => `<td data-col="${c.id}" class="${classes(c)}"${c.type === "poignee" ? ` draggable="true" title="Glisser pour déplacer la ligne"` : c.type === "texte" ? ` title="${echapper(l[c.id])}"` : ""}>${caseHtml(l, c)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${cols.length}" class="vide">Aucune ligne.</td></tr>`);
+      marquer();
+    }
+    function restaurer(id, col) {
+      const td = cellule(id, col), l = etat2.lignes.find((x) => x.id === id);
+      if (!td || !l) return;
+      td.classList.remove("saisie");
+      td.innerHTML = caseHtml(l, colonne(col));
+    }
+    function marquer() {
+      corps.querySelectorAll(".sel,.foc,.remp,.multi").forEach((e) => e.classList.remove("sel", "foc", "remp", "multi"));
+      for (const id of etat2.groupe) rangee(id)?.classList.add("multi");
+      rangee(etat2.choisie)?.classList.add("sel");
+      const td = cellule(etat2.choisie, etat2.colonne), c = colonne(etat2.colonne);
+      td?.classList.add("foc");
+      if (c && !c.fixe && !etat2.droits.lectureSeule) td?.classList.add("remp");
+      surSelection();
+    }
+    function choisir(id, col = etat2.colonne, montrer = false) {
+      const change = etat2.choisie !== id;
+      Object.assign(etat2, { choisie: id, colonne: col });
+      marquer();
+      if (montrer) (cellule(id, col) || rangee(id))?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (change) Promise.resolve(grist.setCursorPos?.({ rowId: id })).catch((e) => console.warn("Curseur Grist :", e));
+    }
+    function deplacer(lignes, cases) {
+      const v = visibles(), cols = colonnes().filter((c) => !c.id.startsWith("_")), i = v.findIndex((l) => l.id === etat2.choisie), k = cols.findIndex((c) => c.id === etat2.colonne);
+      const borner = (x, n) => Math.max(0, Math.min(n - 1, x));
+      if (i >= 0) choisir(v[borner(i + lignes, v.length)].id, cols[borner(k + cases, cols.length)].id, true);
+    }
+    const enregistrer = () => {
+      preferences.ecrire("pl_larg", largeurs);
+      afficherEntetes();
+    };
+    $("entetes").addEventListener("pointerdown", (e) => {
+      if (e.target.tagName !== "I" || e.button) return;
+      e.preventDefault();
+      const poignee = e.target, c = colonne(poignee.parentElement.dataset.col), depart = e.clientX, avant = largeur(c);
+      poignee.setPointerCapture(e.pointerId);
+      document.body.classList.add("redim");
+      poignee.onpointermove = (m) => {
+        if (Math.abs(m.clientX - depart) < 2) return;
+        largeurs[c.id] = Math.max(LARGEUR_MIN, avant + m.clientX - depart);
+        const cols = colonnes();
+        $("largeurs").children[cols.findIndex((x) => x.id === c.id)].style.width = largeur(c) + "px";
+        $("tableau").style.width = cols.reduce((s, x) => s + largeur(x), 0) + "px";
+      };
+      poignee.onlostpointercapture = () => {
+        poignee.onpointermove = poignee.onlostpointercapture = null;
+        document.body.classList.remove("redim");
+        enregistrer();
+      };
+    });
+    $("entetes").addEventListener("dblclick", (e) => {
+      if (e.target.tagName !== "I") return;
+      const { col } = e.target.parentElement.dataset, zone = document.createRange();
+      const mesurer = (el) => {
+        zone.selectNodeContents(el);
+        return zone.getBoundingClientRect().width;
+      };
+      const textes = [...corps.querySelectorAll(`td[data-col="${col}"]`)].map((td) => mesurer(td) + 20);
+      largeurs[col] = Math.ceil(Math.max(LARGEUR_MIN, Math.min(LARGEUR_MAX, Math.max(mesurer(e.target.previousElementSibling) + 24, ...textes))));
+      enregistrer();
+    });
+    return { afficher: afficher3, marquer, choisir, deplacer, visibles, colonne, cellule, rangee, restaurer };
+  }
+
+  // src/widgets/planning/terminees.js
+  var JOUR2 = 86400;
+  var PERIODES = { sem: "Semaine en cours", 30: "30 derniers jours", 90: "3 mois", 365: "1 an" };
+  function debutPeriode(periode, jour) {
+    return periode === "sem" ? jour - (new Date(jour * 1e3).getUTCDay() + 6) % 7 * JOUR2 : jour - Number(periode) * JOUR2;
+  }
+  function lireTemps(texte) {
+    if (!texte.trim()) return null;
+    const h = lireHeures(texte) ?? (lireNombre(texte) === 0 ? 0 : void 0);
+    return h === void 0 ? void 0 : Math.round(h * 100) / 100;
+  }
+  function creerTerminees({ etat: etat2, jour, ecrire: ecrire2 }) {
+    let periode = preferences.lire("pt_per", "sem"), agent = preferences.lire("pt_ag", ""), recherche = "", ouverte = null;
+    let vues = preferences.lire("pt_vus");
+    if (!PERIODES[periode]) periode = "sem";
+    const nom2 = (table, id) => String(etat2.refs[table].find((l) => l.id === id)?.Nom || "");
+    const terminees2 = () => etat2.lignes.filter((l) => l.Statut === "Terminé").map((l) => ({
+      ...l,
+      date: enSecondes(l.Termine_le),
+      agent: nom2("Agents", l.Agent),
+      labo: nom2("Laboratoires", l.Laboratoire),
+      equipe: nom2("Equipes", l.Equipe),
+      porteur: nom2("Porteurs", l.Porteur)
+    }));
+    const marquerVues = () => {
+      vues = etat2.lignes.filter((l) => l.Statut === "Terminé").map((l) => l.id);
+      preferences.ecrire("pt_vus", vues);
+    };
+    function ligneHtml(p) {
+      const deux = (haut, bas, classe = "") => `<td><div class="${classe}">${echapper(haut)}</div>${bas ? `<div class="s">${echapper(bas)}</div>` : ""}</td>`;
+      return `<tr data-id="${p.id}" class="${p.nouvelle ? "nouvelle" : ""}"><td class="d">${formaterDate(p.date, "semaine") || "date inconnue"}</td><td>${echapper(p.agent)}</td>
+      ${deux(p.Designation, p.Quantite && `qt ${p.Quantite}`, "des")}${deux(p.labo, p.equipe)}${deux(p.porteur, p.Projet)}
+      <td class="h">${ouverte === p.id ? `<input data-saisie="temps${p.id}" value="${String(p.Duree ?? "").replace(".", ",")}" placeholder="h">` : `<button class="temps" title="Cliquer pour modifier le temps"${etat2.droits.lectureSeule ? " disabled" : ""}>${p.Duree == null ? "—" : duree(p.Duree, true)} ✎</button>`}</td></tr>`;
+    }
+    function afficher3() {
+      if (!vues) marquerVues();
+      const connues = new Set(vues), toutes = terminees2().map((p) => ({ ...p, nouvelle: !connues.has(p.id) })), debut = debutPeriode(periode, jour());
+      const agents = [...new Set(toutes.map((p) => p.agent).filter(Boolean))].sort((a, b) => a.localeCompare(b)), nouvelles = toutes.filter((p) => p.nouvelle).length;
+      if (!agents.includes(agent)) agent = "";
+      const dansPeriode = (p) => p.date !== null && p.date >= debut;
+      const pieces = toutes.filter((p) => (p.nouvelle || dansPeriode(p)) && (!agent || p.agent === agent) && correspond([p.Designation, p.Projet, p.porteur, p.labo, p.equipe, p.agent, p.Arborescence].join(" "), recherche)).sort((a, b) => b.nouvelle - a.nouvelle || (b.date || 0) - (a.date || 0) || b.id - a.id);
+      const totaux = /* @__PURE__ */ new Map();
+      for (const p of pieces.filter(dansPeriode)) {
+        const t = totaux.get(p.agent || "Non affecté") || { n: 0, h: 0 };
+        totaux.set(p.agent || "Non affecté", { n: t.n + 1, h: t.h + (Number(p.Duree) || 0) });
+      }
+      $("t-nouvelles").hidden = !nouvelles;
+      $("t-nouvelles").textContent = `${nouvelles} nouvelle${nouvelles > 1 ? "s" : ""}`;
+      redessiner($("t-periode"), Object.entries(PERIODES).sort(([a], [b]) => (b === "sem") - (a === "sem")).map(([v, t]) => `<option value="${v}"${v === periode ? " selected" : ""}>${t}</option>`).join(""));
+      redessiner($("t-agent"), `<option value="">Tous les agents</option>` + agents.map((a) => `<option${a === agent ? " selected" : ""}>${echapper(a)}</option>`).join(""));
+      redessiner($("t-totaux"), [...totaux].sort(([a], [b]) => a.localeCompare(b)).map(([a, t]) => `<div class="k"><b>${duree(t.h, true)}</b><span>${echapper(a)} · ${t.n} pièce${t.n > 1 ? "s" : ""}</span></div>`).join(""));
+      redessiner($("t-lignes"), pieces.map(ligneHtml).join("") || `<tr><td colspan="6" class="vide">Aucune pièce terminée sur cette période.</td></tr>`);
+    }
+    $("t-periode").onchange = (e) => {
+      periode = e.target.value;
+      preferences.ecrire("pt_per", periode);
+      afficher3();
+    };
+    $("t-agent").onchange = (e) => {
+      agent = e.target.value;
+      preferences.ecrire("pt_ag", agent);
+      afficher3();
+    };
+    $("t-vu").onclick = () => {
+      marquerVues();
+      afficher3();
+    };
+    champRecherche($("t-recherche"), (v) => {
+      recherche = v;
+      if (etat2.droits) afficher3();
+    });
+    async function fermer(champ, garder) {
+      const id = ouverte, { value } = champ, Duree = lireTemps(value), avant = etat2.lignes.find((l) => l.id === id)?.Duree ?? null;
+      if (id === null) return;
+      ouverte = null;
+      afficher3();
+      if (!garder || value === champ.defaultValue) return;
+      if (Duree === void 0) message("Temps illisible. Exemples : 1,5 · 1h30 · 45 min.");
+      else if (Duree !== avant && await ecrire2([["UpdateRecord", "Planning", id, { Duree }]])) message(`✓ Temps modifié : ${Duree === null ? "vide" : duree(Duree, true)}`, 2500);
+    }
+    const zone = $("t-lignes");
+    zone.addEventListener("click", (e) => {
+      if (!e.target.closest(".temps")) return;
+      ouverte = Number(e.target.closest("tr").dataset.id);
+      afficher3();
+      zone.querySelector("input").select();
+    });
+    zone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") fermer(e.target, true);
+      if (e.key === "Escape") fermer(e.target, false);
+    });
+    zone.addEventListener("focusout", (e) => {
+      if (!enDessin() && e.target.matches("input")) fermer(e.target, true);
+    });
+    return { afficher: afficher3 };
+  }
+
+  // src/widgets/planning/main.js
+  var TABLES = ["Porteurs", "Agents", "Laboratoires", "Equipes"];
+  var PERIODE = 3e4;
+  var ECHO = 1e3;
+  var COPIEES = ["Statut", "Porteur", "Projet", "Designation", "Quantite", "Agent", "Laboratoire", "Equipe", "Deadline", "Arborescence", "Duree"];
+  var etat = {
+    droits: null,
+    lignes: [],
+    refs: {},
+    reglages: {},
+    onglet: preferences.lire("pl_onglet", "plan"),
+    statuts: preferences.lire("pl_st", ["À faire", "En cours", "CAO"]),
+    agent: String(preferences.lire("pl_ag", "")),
+    recherche: "",
+    colonnes: preferences.lire("pl_cols2", PAR_DEFAUT),
+    choisie: null,
+    colonne: "Designation",
+    groupe: /* @__PURE__ */ new Set(),
+    // case active et sélection de plusieurs lignes
+    edition: false,
+    glisse: false
+    // saisie ou déplacement en cours : on ne redessine pas
+  };
+  var ligne = (id) => etat.lignes.find((l) => l.id === id);
+  var historique = creerHistorique((_, id) => ligne(id));
+  async function lire() {
+    if (!etat.droits) {
+      const droits = await lireDroits();
+      if (droits.agent) etat.agent = String(droits.agent);
+      if (!droits.proprietaire) etat.colonnes = PAR_DEFAUT;
+      if (!droits.terminees) etat.onglet = "plan";
+      etat.droits = droits;
+      if (droits.proprietaire) completerTables().catch((e) => console.warn("Tables à compléter :", e));
+    }
+    const [planning, reglages, ...tables] = await Promise.all([lireTable("Planning"), lireReglages(), ...TABLES.map(lireSiPermis)]);
+    Object.assign(etat, { lignes: planning.map(nettoyer), reglages, refs: Object.fromEntries(TABLES.map((t, i) => [t, tables[i]])) });
+  }
+  var relire = regrouper(lire);
+  async function recharger() {
+    try {
+      await relire();
+    } catch (e) {
+      signaler(e);
+      return;
+    }
+    afficher2();
+    if (!etat.droits.lectureSeule) accorderStartups(etat.lignes, etat.refs.Equipes, etat.refs.Laboratoires);
+  }
+  async function executer(actions) {
+    if (etat.droits.lectureSeule) throw new Error("🔒 Lecture seule.");
+    const resultats = await historique.executer(actions);
+    majAnnuler();
+    return resultats;
+  }
+  async function ecrire(actions) {
+    const enregistrement = executer(actions);
+    if (!etat.droits.lectureSeule) {
+      for (const [type, , cible, champs] of actions) if (type.endsWith("UpdateRecord"))
+        [].concat(cible).forEach((id, i) => {
+          for (const c in champs) ligne(id)[c] = type.startsWith("Bulk") ? champs[c][i] : champs[c];
+        });
+    }
+    etat.lignes.sort(parOrdre);
+    afficher2();
+    try {
+      return await enregistrement;
+    } catch (e) {
+      signaler(e);
+      return null;
+    } finally {
+      recharger();
+    }
+  }
+  async function annuler(modification) {
+    try {
+      if (await historique.annuler(modification)) message("↶ Modification annulée.", 2500);
+    } catch (e) {
+      signaler(e);
+    }
+    majAnnuler();
+    await recharger();
+  }
+  function majAnnuler() {
+    $("annuler").disabled = historique.vide;
+    $("annuler").title = historique.vide ? "Rien à annuler" : "Annuler la dernière modification (Ctrl+Z)";
+  }
+  async function supprimer(id) {
+    if (!await ecrire([["RemoveRecord", "Planning", id]])) return;
+    const modification = historique.derniere;
+    proposerAnnulation("Ligne supprimée", () => annuler(modification));
+  }
+  function dupliquer(id) {
+    const l = ligne(id), suivante = etat.lignes[etat.lignes.indexOf(l) + 1], terminee = l.Statut === "Terminé";
+    const champs = Object.fromEntries(COPIEES.filter((c) => l[c] != null && l[c] !== "" && !(terminee && c === "Duree")).map((c) => [c, l[c]]));
+    const position = suivante ? ((l.manualSort || 0) + (suivante.manualSort || 0)) / 2 : (l.manualSort || 0) + 1;
+    ecrire([["AddRecord", "Planning", null, { ...champs, ...terminee ? { Statut: "À faire" } : {}, Demande_le: aujourdhui(), manualSort: position }]]);
+  }
+  var afficher2 = apresClic(() => {
+    if (!etat.droits || etat.edition || etat.glisse) return;
+    const { gestion, lectureSeule, terminees: voitTerminees } = etat.droits, prets = etat.lignes.filter((l) => l.Devis_Maker).length;
+    $("onglets").hidden = !voitTerminees;
+    for (const b of $("onglets").children) b.classList.toggle("on", b.dataset.og === etat.onglet);
+    $("v-plan").hidden = etat.onglet !== "plan";
+    $("v-term").hidden = etat.onglet !== "term";
+    if (etat.onglet === "term") {
+      terminees.afficher();
+      return;
+    }
+    $("annuler").hidden = lectureSeule;
+    $("ajouter").disabled = lectureSeule;
+    $("ajouter").textContent = lectureSeule ? "🔒 Lecture seule" : "＋ Ajouter une pièce";
+    $("devis").hidden = !gestion;
+    $("devis").disabled = !prets;
+    $("devis").textContent = "🧾 Créer un devis" + (prets ? ` (${prets})` : "");
+    barre.afficher();
+    tableau.afficher();
+  });
+  function ouvrir(onglet) {
+    etat.onglet = onglet;
+    preferences.ecrire("pl_onglet", onglet);
+    afficher2();
+  }
+  var choisieLe = 0;
+  var tableau = creerTableau({ etat, surSelection() {
+    choisieLe = Date.now();
+    statut.afficher(Boolean(tableau.rangee(etat.choisie)));
+  } });
+  var statut = creerStatut({ etat, ecrire });
+  var barre = creerBarre({ etat, afficher: afficher2 });
+  var { editer, cliquer } = creerEdition({ etat, tableau, statut, ecrire, annuler: () => annuler(), afficher: afficher2 });
+  creerGestes({ etat, tableau, ecrire, cliquer, supprimer, afficher: afficher2 });
+  creerAjout({ etat, tableau, executer, ecrire, relire, editer, ouvrirPlanning: () => ouvrir("plan"), vider: barre.vider });
+  var terminees = creerTerminees({ etat, jour: aujourdhui, ecrire });
+  $("onglets").onclick = (e) => {
+    if (e.target.dataset.og) ouvrir(e.target.dataset.og);
+  };
+  $("annuler").onclick = () => annuler();
+  $("lignes").addEventListener("contextmenu", (e) => {
+    const td = e.target.closest("td[data-col]"), id = Number(td?.parentElement.dataset.id);
+    if (!td || etat.droits.lectureSeule) return;
+    e.preventDefault();
+    tableau.choisir(id, td.dataset.col);
+    ouvrirMenu(td, [{ valeur: dupliquer, texte: "Dupliquer la ligne" }, { valeur: supprimer, texte: "Supprimer la ligne", classe: "sup" }], (action) => {
+      if (ligne(id)) action(id);
+    });
+  });
+  $("devis").onclick = async () => {
+    $("devis").disabled = true;
+    try {
+      const liste = groupes(etat.lignes, etat.refs.Laboratoires), devis = await lireTable("Devis");
+      await creerDevis(liste.map(({ labo, lignes }) => ({ champs: { Laboratoire: labo, Public: publicHabituel(devis, labo) }, lignes })));
+      message(liste.length > 1 ? `✓ ${liste.length} devis créés, un par laboratoire : voir la page Devis.` : "✓ Devis créé : voir la page Devis.");
+    } catch (e) {
+      signaler(e);
+    }
+    recharger();
+  };
+  grist.ready({ requiredAccess: "full", allowSelectBy: true });
+  grist.onRecords(recharger);
+  grist.onRecord((l) => {
+    if (!l?.id || l.id === etat.choisie || etat.edition || !etat.droits || Date.now() - choisieLe < ECHO) return;
+    etat.choisie = l.id;
+    tableau.marquer();
+    tableau.rangee(l.id)?.scrollIntoView({ block: "nearest" });
+  });
+  setInterval(() => {
+    if (!document.hidden) recharger();
+  }, PERIODE);
+  recharger();
+})();
+</script>
+</body></html>
