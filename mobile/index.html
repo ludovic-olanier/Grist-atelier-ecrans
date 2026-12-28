@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Mobile</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+/* iPhone en mode sombre : forcer le texte foncé dans les champs (sinon blanc sur blanc) */
+:root{color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1d2433;font-size:15px;-webkit-text-size-adjust:100%}
+input,textarea,select{color:#1d2433;-webkit-text-fill-color:#1d2433}
+input::placeholder,textarea::placeholder{color:#98a2b3;-webkit-text-fill-color:#98a2b3}
+/* messages et bandeau « Annuler » : toute la largeur du téléphone */
+body>[role=status]{left:10px!important;right:10px!important;transform:none!important;font-size:14.5px!important;padding:11px 14px!important;justify-content:space-between}
+.vide{color:#667085;text-align:center;padding:30px 10px}
+.err{color:#B42318;font-size:13.5px;margin-top:6px}
+.recherche{display:flex!important;flex:1;min-width:0}
+.recherche input{font-size:16px;padding:9px 12px;border:1px solid #d0d5dd;border-radius:10px;background:#fff}
+/* onglets */
+#nav{display:flex;background:#fff;border-bottom:1px solid #e4e7ec}
+#nav button{flex:1;border:0;background:none;padding:9px 2px 7px;font-size:12px;color:#667085;display:flex;flex-direction:column;align-items:center;gap:2px;border-bottom:3px solid transparent}
+#nav b{font-size:19px;line-height:1}
+#nav button.on{color:#1d2433;font-weight:700;border-bottom-color:#1570ef}
+/* planning */
+#haut{position:sticky;top:0;z-index:5;background:#f4f5f7;padding:8px 10px 6px;border-bottom:1px solid #e4e7ec}
+#kpi{display:flex;gap:6px;margin-bottom:8px}
+#kpi:empty{display:none}
+.k{flex:1;border-radius:10px;padding:6px 10px;border:1px solid #e4e7ec;background:#fff;min-width:0}
+.k b{display:block;font-size:22px;line-height:1.1}
+.k small{font-size:13px}
+.k span{font-size:11.5px;color:#475467;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k.r{background:#FEF3F2;border-color:#FECDCA}.k.r b{color:#B42318}
+.k.bl{background:#F5F8FF;border-color:#D1E0FF}.k.bl b{color:#1849A9}
+#filtres{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+#filtres::-webkit-scrollbar{display:none}
+.filtre{flex:none;border:1px solid #d0d5dd;background:#fff;border-radius:999px;padding:6px 12px;font-size:14px;color:#344054}
+.filtre.on{background:#1d2433;color:#fff;border-color:#1d2433}
+#agent{flex:none;font-size:14px;padding:6px 8px;border:1px solid #d0d5dd;border-radius:999px;background:#fff;max-width:150px}
+#nombre{font-size:12px;color:#667085;padding:4px 2px 0}
+#liste{padding:8px 10px 80px}
+.carte{background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;border-left:5px solid #d0d5dd;box-shadow:0 1px 2px rgba(16,24,40,.08)}
+.carte.gris{background:#F2F4F7}.carte.gris .tag{background:#fff}.carte.rouge{background:#FEF3F2}.carte.orange{background:#FFFAEB}
+.titre{display:flex;align-items:flex-start;gap:8px}
+.des{flex:1;font-weight:650;font-size:15.5px;line-height:1.3;word-break:break-word}
+.pill{flex:none;color:#fff;font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:7px;white-space:nowrap}
+.sub{color:#475467;font-size:13.5px;margin-top:3px;line-height:1.35}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.tag{font-size:12.5px;padding:2px 7px;border-radius:6px;background:#f2f4f7;color:#344054}
+.tag.rouge{background:#FDE4E2;color:#B42318;font-weight:700}.tag.orange{background:#FFF1D6;color:#B54708;font-weight:700}
+.act{margin-top:10px;border-top:1px solid #eaecf0;padding-top:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid button{border:0;border-radius:10px;color:#fff;font-size:16px;font-weight:650;padding:13px 6px}
+.grid button.cur{outline:3px solid #1d2433;outline-offset:1px}
+.fin{margin-top:10px}
+.fin input{width:100%;font-size:18px;padding:10px 12px;border:1px solid #9aa4b8;border-radius:10px}
+.fin .row{display:flex;gap:8px;margin-top:8px}
+.fin .row button{flex:1;border:0;border-radius:10px;font-size:16px;padding:12px;font-weight:650}
+.fin .ok{background:#079455;color:#fff}.fin .no{background:#e4e7ec;color:#1d2433}
+.hint{color:#667085;font-size:12.5px;margin-top:4px}
+#nouvelle{position:fixed;right:14px;bottom:16px;z-index:15;border:0;border-radius:999px;background:#1570EF;color:#fff;font-size:16px;font-weight:700;padding:13px 18px;box-shadow:0 4px 12px rgba(16,24,40,.25)}
+/* formulaire « Nouvelle pièce » */
+#form{position:fixed;inset:0;z-index:30;background:#fff;overflow-y:auto;padding:12px 14px 30px}
+#form h2{font-size:19px;margin:2px 0 10px;display:flex;justify-content:space-between;align-items:center}
+#fermer{border:0;background:#f2f4f7;border-radius:999px;width:36px;height:36px;font-size:20px;color:#1d2433;line-height:36px;padding:0}
+#form label{display:block;font-size:13px;font-weight:650;color:#344054;margin:10px 0 4px}
+#form input,#form textarea,#form select{width:100%;font-size:16px;padding:10px 12px;border:1px solid #d0d5dd;border-radius:10px;background:#fff;font-family:inherit}
+#form textarea{min-height:70px;resize:vertical}
+#form select{-webkit-appearance:none;appearance:none}
+/* Safari iOS : le champ date garde sinon une largeur fixe qui déborde */
+#form input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;height:46px;line-height:24px;text-align:left}
+#form input[type=date]::-webkit-date-and-time-value{text-align:left}
+#form .two{display:flex;gap:8px}#form .two>div{flex:1;min-width:0}
+#form .nv{font-size:12px;color:#B54708;margin-top:3px;min-height:14px}
+#f_statut{display:flex;gap:6px;flex-wrap:wrap}
+#f_statut button{flex:1;border:2px solid transparent;border-radius:10px;color:#fff;font-size:15px;font-weight:650;padding:10px 6px;opacity:.45}
+#f_statut button.on{opacity:1;border-color:#1d2433}
+#f_valider{width:100%;margin-top:16px;border:0;border-radius:12px;background:#1570EF;color:#fff;font-size:17px;font-weight:700;padding:14px}
+#f_valider:disabled{opacity:.5}
+/* tâches et fournisseurs */
+.barre{display:flex;gap:8px;align-items:center;padding:8px 10px}
+.barre label{font-size:13px;color:#475467;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.corps{padding:0 10px 90px}
+.sec{background:#fff;border-radius:12px;margin:8px 0;overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.08)}
+.sh{padding:10px 12px;display:flex;align-items:center;gap:8px;font-weight:700}
+.nb{margin-left:auto;font-size:12px;font-weight:600;background:rgba(255,255,255,.7);border-radius:999px;padding:1px 8px;color:#344054}
+.it{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-top:1px solid #f2f4f7}
+.it input{width:22px;height:22px;flex:none;margin:0;accent-color:#079455}
+.it .tx{flex:1;line-height:1.35;word-break:break-word}
+.it.fait .tx{text-decoration:line-through;color:#98a2b3}
+.it .dt{font-size:11px;color:#98a2b3;white-space:nowrap;padding-top:3px}
+.it .okd{flex:none;font-size:10.5px;color:#067647;background:#dcfae6;border-radius:9px;padding:1px 7px;margin-left:4px;white-space:nowrap;align-self:center}
+.modif{padding:4px 12px 12px;border-top:1px dashed #e4e7ec;background:#fafbfc}
+.modif input{width:100%;font-size:16px;padding:8px 10px;border:1px solid #9aa4b8;border-radius:8px;margin:6px 0}
+.choix{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.choix button{border:1px solid #d0d5dd;background:#fff;color:#1d2433;border-radius:999px;padding:6px 11px;font-size:13.5px}
+.choix button.cur{background:#1d2433;color:#fff;border-color:#1d2433}
+.modif .row{display:flex;gap:8px;margin-top:8px}
+.modif .row button{flex:1;border:0;border-radius:9px;padding:10px;font-size:15px;font-weight:600}
+.modif .ok{background:#1570ef;color:#fff}.modif .del{background:#FEE4E2;color:#B42318}
+.add{width:100%;border:0;border-top:1px solid #f2f4f7;padding:11px 12px;font-size:16px;background:transparent;outline:none;display:block}
+.fiche{padding:0 12px 10px}
+.fiche .add{border:1px solid #e4e7ec;border-radius:8px;margin-top:6px}
+.pk{color:#667085;font-size:12.5px;margin-top:8px}
+.lk a{color:#1570ef;text-decoration:none;display:inline-block;margin:3px 10px 3px 0}
+.art{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f2f4f7}
+.art span{flex:1}
+.art button{border:0;background:none;color:#B42318;font-size:16px;padding:2px 6px}
+.cp{border:1px solid #d0d5dd;background:#fff;color:#1d2433;border-radius:8px;padding:5px 10px;font-size:13px;margin-left:8px}
+</style></head><body>
+<div id="nav" hidden><button data-vue="taches"><b>✅</b>To do</button><button data-vue="management"><b>👥</b>Management</button><button data-vue="fournisseurs"><b>🏭</b>Fournisseurs</button><button data-vue="planning" class="on"><b>📆</b>Planning</button></div>
+<div id="v_planning">
+  <div id="haut">
+    <div id="kpi"></div>
+    <input id="q" type="search" placeholder="Rechercher (pièce, projet, porteur, labo…)" autocomplete="off">
+    <div id="filtres"></div>
+    <div id="nombre"></div>
+  </div>
+  <div id="liste"><div class="vide">Chargement…</div></div>
+  <button id="nouvelle">＋ Pièce</button>
+</div>
+<div id="v_taches" hidden>
+  <div class="barre"><label><input type="checkbox" id="cache"> masquer les tâches faites</label></div>
+  <div class="corps" id="taches"></div>
+</div>
+<div id="v_fournisseurs" hidden>
+  <div class="barre"><input id="qf" type="search" placeholder="Rechercher un fournisseur, un article…" autocomplete="off"></div>
+  <div class="corps" id="fournisseurs"></div>
+</div>
+<div id="form" hidden>
+  <h2>Nouvelle pièce <button id="fermer" aria-label="Fermer">✕</button></h2>
+  <label>Statut</label><div id="f_statut"></div>
+  <div id="f_affecter" hidden><label for="f_agent">Agent</label><select id="f_agent"></select></div>
+  <label for="f_designation">Désignation *</label><textarea id="f_designation" placeholder="ex. Fraiser support moteur en alu qt 2"></textarea>
+  <div class="two"><div><label for="f_quantite">Quantité</label><input id="f_quantite" inputmode="numeric" placeholder="auto"></div>
+    <div><label for="f_deadline">Deadline</label><input id="f_deadline" type="date"></div></div>
+  <label for="f_projet">Projet</label><input id="f_projet" autocomplete="off">
+  <label for="f_porteur">Porteur</label><input id="f_porteur" list="l_porteur" autocomplete="off"><div class="nv" id="n_porteur"></div>
+  <label for="f_labo">Laboratoire</label><input id="f_labo" list="l_labo" autocomplete="off"><div class="nv" id="n_labo"></div>
+  <label for="f_equipe">Équipe</label><input id="f_equipe" list="l_equipe" autocomplete="off"><div class="nv" id="n_equipe"></div>
+  <datalist id="l_porteur"></datalist><datalist id="l_labo"></datalist><datalist id="l_equipe"></datalist>
+  <div class="err" id="f_erreur"></div>
+  <button id="f_valider">Ajouter au planning</button>
+</div>
+<script>
+(() => {
+  // src/commun/texte.js
+  var ENTITES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var echapper = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITES[c]);
+  var sansAccents = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  function correspond(texte2, recherche) {
+    const t = sansAccents(texte2);
+    return sansAccents(recherche).split(/\s+/).every((mot) => t.includes(mot));
+  }
+  function lireNombre(v) {
+    const s = String(v ?? "").replace(/\s/g, "").replace(",", ".").replace(/€$/, "");
+    if (s === "") return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  }
+  function lireHeures(v) {
+    const s = String(v ?? "").toLowerCase().replace(/\s+/g, "");
+    let m = s.match(/^(\d+)h(\d{1,2})?(?:min)?$/);
+    if (m) return Number(m[1]) + Number(m[2] || 0) / 60 || null;
+    m = s.match(/^(\d+)(?:min|mn|m)$/);
+    if (m) return Number(m[1]) / 60 || null;
+    const n = lireNombre(s.replace(/h$/, ""));
+    return n > 0 ? n : null;
+  }
+  var nombre = (v, decimales = 1) => v == null || v === "" || Number.isNaN(Number(v)) ? "–" : Number(v).toLocaleString("fr-FR", { maximumFractionDigits: decimales });
+
+  // src/commun/dates.js
+  var FORMATS = {
+    jour: { day: "2-digit", month: "2-digit" },
+    jourMois: { day: "numeric", month: "short" },
+    court: { day: "2-digit", month: "2-digit", year: "2-digit" },
+    normal: { day: "2-digit", month: "2-digit", year: "numeric" },
+    abrege: { day: "numeric", month: "short", year: "numeric" },
+    long: { day: "numeric", month: "long", year: "numeric" }
+  };
+  function enSecondes(v) {
+    const s = v && typeof v.getTime === "function" ? v.getTime() / 1e3 : v;
+    return typeof s === "number" && Number.isFinite(s) ? s : null;
+  }
+  function formaterDate(v, format = "normal") {
+    const s = enSecondes(v);
+    return s === null ? "" : new Date(s * 1e3).toLocaleDateString("fr-FR", { timeZone: "UTC", ...FORMATS[format] });
+  }
+  function aujourdhui(maintenant = /* @__PURE__ */ new Date()) {
+    return Date.UTC(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate()) / 1e3;
+  }
+
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne = { id };
+      for (const k of cles) ligne[k] = table[k][i];
+      return ligne;
+    });
+  }
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var lireSiPermis = (nom) => lireTable(nom).catch((e) => {
+    if (e.refus) return [];
+    throw e;
+  });
+  async function peutLire(nom) {
+    try {
+      await lireTable(nom);
+      return true;
+    } catch (e) {
+      if (e.refus) return false;
+      throw e;
+    }
+  }
+  async function modifier(actions) {
+    try {
+      return (await grist.docApi.applyUserActions(actions))?.retValues ?? [];
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var ajouter = async (table, champs) => (await modifier([["AddRecord", table, null, champs]]))[0];
+  var mettreAJour = (table, id, champs) => modifier([["UpdateRecord", table, id, champs]]);
+  var colonnesConnues = /* @__PURE__ */ new Map();
+  async function colonnesDonnees(table) {
+    if (!colonnesConnues.has(table)) {
+      const [tables, colonnes] = await Promise.all([lireTable("_grist_Tables"), lireTable("_grist_Tables_column")]);
+      const parent2 = tables.find((t) => t.tableId === table)?.id;
+      colonnesConnues.set(table, colonnes.filter((c) => c.parentId === parent2 && !c.isFormula && !c.colId.startsWith("gristHelper_")).map((c) => c.colId));
+    }
+    return colonnesConnues.get(table);
+  }
+  var champsRestaurables = (ligne, colonnes) => Object.fromEntries(colonnes.filter((c) => c in ligne).map((c) => [c, ligne[c]]));
+  async function supprimer(table, id) {
+    const ligne = (await lireTable(table)).find((l) => l.id === id);
+    if (!ligne) throw new ErreurGrist("Cette ligne n'existe plus.");
+    const champs = champsRestaurables(ligne, await colonnesDonnees(table));
+    await modifier([["RemoveRecord", table, id]]);
+    return () => modifier([["AddRecord", table, id, champs]]);
+  }
+  function regrouper(charger) {
+    let enCours2 = null, encore = false;
+    return function lancer() {
+      if (enCours2) {
+        encore = true;
+        return enCours2;
+      }
+      enCours2 = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours2 = null;
+        }
+      })();
+      return enCours2;
+    };
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var STYLE_BOUTON = "background:#fff;color:#1d2433;border:0;border-radius:5px;padding:4px 10px;cursor:pointer;font-weight:600;font-size:13px";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte2, duree, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte2);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree);
+  }
+  var message = (texte2, duree = 4500) => afficher(texte2, duree);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+  function proposerAnnulation(texte2, annuler, duree = 12e3) {
+    const b = document.createElement("button");
+    b.textContent = "↶ Annuler";
+    b.style.cssText = STYLE_BOUTON;
+    b.onclick = async () => {
+      bandeau.remove();
+      try {
+        await annuler();
+      } catch (e) {
+        signaler(e);
+      }
+    };
+    afficher(texte2, duree, b);
+  }
+  var preferences = {
+    lire(cle, defaut = null) {
+      try {
+        const v = localStorage.getItem(cle);
+        return v === null ? defaut : JSON.parse(v);
+      } catch {
+        return defaut;
+      }
+    },
+    ecrire(cle, valeur) {
+      try {
+        localStorage.setItem(cle, JSON.stringify(valeur));
+      } catch {
+      }
+    }
+  };
+  function ajouterStyle(css) {
+    const s = document.createElement("style");
+    s.textContent = css;
+    document.head.append(s);
+  }
+  function champRecherche(champ, prevenir) {
+    ajouterStyle(".recherche{position:relative;display:inline-flex}.recherche input{width:100%;padding-right:26px}.recherche input::-webkit-search-cancel-button{display:none}.recherche button{position:absolute;right:7px;top:50%;margin-top:-8px;width:16px;height:16px;border:0;border-radius:50%;background:#98a2b3;color:#fff;font:bold 9px/16px Arial,sans-serif;padding:0;cursor:pointer}");
+    const cadre = document.createElement("span"), croix = document.createElement("button");
+    cadre.className = "recherche";
+    croix.type = "button";
+    croix.title = "Effacer la recherche";
+    croix.textContent = "✕";
+    champ.replaceWith(cadre);
+    cadre.append(champ, croix);
+    const maj = () => {
+      croix.hidden = !champ.value;
+      prevenir(champ.value);
+    };
+    champ.addEventListener("input", maj);
+    croix.onclick = () => {
+      champ.value = "";
+      maj();
+      champ.focus();
+    };
+    croix.hidden = !champ.value;
+    return { vider() {
+      champ.value = "";
+      maj();
+    } };
+  }
+  async function copier(texte2) {
+    try {
+      await navigator.clipboard.writeText(texte2);
+      return true;
+    } catch {
+    }
+    const zone = document.createElement("textarea");
+    zone.value = texte2;
+    zone.style.cssText = "position:fixed;opacity:0";
+    document.body.append(zone);
+    zone.select();
+    try {
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      zone.remove();
+    }
+  }
+  function apresClic(afficher2) {
+    let appuye = false, demande = false;
+    document.addEventListener("pointerdown", () => {
+      appuye = true;
+    }, true);
+    for (const type of ["pointerup", "pointercancel", "dragend"]) document.addEventListener(type, () => setTimeout(() => {
+      appuye = false;
+      if (demande) {
+        demande = false;
+        afficher2();
+      }
+    }, 0), true);
+    return () => {
+      if (appuye) demande = true;
+      else afficher2();
+    };
+  }
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+  var HORS_FILE = ["Annulé", "CAO", "En attente"];
+  var STATUTS = { "À faire": "#D92D20", "En cours": "#1570EF", "En attente": "#7A5AF8", CAO: "#0E9384", Terminé: "#079455", Annulé: "#667085" };
+  function alerte(l, jour) {
+    if (l.Statut === "Terminé" || HORS_FILE.includes(l.Statut)) return "";
+    const limite = enSecondes(l.Deadline), debut = enSecondes(l.Demande_le);
+    if (limite !== null && limite <= jour + SEMAINE) return limite < jour ? "rouge" : "orange";
+    return debut !== null && jour - debut >= 8 * SEMAINE ? "gris" : "";
+  }
+
+  // src/commun/fournisseur.js
+  var TABLE_FOURNISSEURS = "Fournisseurs";
+  var rang = (f) => f.Ordre || 1e9 + f.id;
+  var classer = (fiches) => [...fiches].sort((a, b) => rang(a) - rang(b));
+  var enListe = (v) => String(v || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  function lireLien(v) {
+    const s = String(v || "").trim();
+    if (!s) return null;
+    const m = s.match(/^(.*?)\s*((?:https?|mailto|tel):\S+)$/i);
+    if (m) return { texte: m[1].replace(/^🔗\s*/, "") || m[2].replace(/^mailto:/i, ""), url: m[2] };
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)) return { texte: s, url: "mailto:" + s };
+    if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(s)) return { texte: s, url: "https://" + s };
+    return { texte: s, url: null };
+  }
+  function remplacer(liste, ancien, nouveau, position) {
+    let i = liste.indexOf(ancien);
+    if (i < 0) i = nouveau ? liste.length : -1;
+    else if (liste[position] === ancien) i = position;
+    if (i < 0) return liste;
+    return [...liste.slice(0, i), ...nouveau ? [nouveau] : [], ...liste.slice(i + 1)];
+  }
+  async function modifierListe(id, col, changer) {
+    const f = (await lireTable(TABLE_FOURNISSEURS)).find((x) => x.id === id);
+    if (!f) throw new Error("Ce fournisseur n'existe plus.");
+    const avant = enListe(f[col]), apres = changer(avant);
+    if (apres.join("\n") !== avant.join("\n")) await mettreAJour(TABLE_FOURNISSEURS, id, { [col]: apres.join("\n") });
+  }
+  var remettreElement = (id, col, texte2, position) => modifierListe(id, col, (l) => [...l.slice(0, position), texte2, ...l.slice(position)]);
+
+  // src/widgets/mobile/droits.js
+  async function lireDroits() {
+    const parametres = await lireTable("Parametres").catch((e) => {
+      if (e.refus) return null;
+      throw e;
+    });
+    const proprietaire = parametres !== null, reglage = parametres?.find((l) => l.Cle === "editors");
+    const [projets, affectation] = await Promise.all([peutLire("Acces_projets"), lireSiPermis("Droit_affectation")]);
+    return {
+      proprietaire,
+      cao: proprietaire || projets,
+      affecter: proprietaire || affectation.length > 0,
+      dureeObligatoire: reglage ? !!reglage.Actif : true
+    };
+  }
+
+  // src/widgets/mobile/formulaire.js
+  var CHAMPS = ["designation", "quantite", "deadline", "projet", "porteur", "labo", "equipe"];
+  var normaliser = (v) => String(v || "").trim().toLowerCase();
+  var trouver = (liste, nom) => liste.find((l) => normaliser(l.Nom) === normaliser(nom));
+  var saisie = (id) => $("f_" + id).value.trim();
+  function laboratoiresProposes(labos, equipes) {
+    const startup = labos.find((l) => /^startups?$/.test(sansAccents(l.Nom).trim()));
+    const startups = new Set(equipes.filter((e) => startup && e.Laboratoire === startup.id).map((e) => normaliser(e.Nom)));
+    return labos.filter((l) => !startups.has(normaliser(l.Nom)));
+  }
+  function creerFormulaire({ droits: droits2, recharger: recharger2 }) {
+    let statut = "À faire", refs = null;
+    async function lireReferences() {
+      const [porteurs, labos, equipes] = (await Promise.all(["Porteurs", "Laboratoires", "Equipes"].map(lireSiPermis))).map((t) => t.filter((l) => l.Nom));
+      refs = { porteurs, labos, equipes };
+    }
+    const equipesDuLabo = (labo) => labo ? refs.equipes.filter((e) => e.Laboratoire === labo.id) : refs.equipes;
+    function proposer() {
+      if (!refs) return;
+      const labo = trouver(refs.labos, saisie("labo")), nouveauLabo = saisie("labo") && !labo;
+      const equipes = nouveauLabo ? [] : equipesDuLabo(labo);
+      const listes = { porteur: refs.porteurs, labo: laboratoiresProposes(refs.labos, refs.equipes), equipe: equipes };
+      const connus = { ...listes, labo: refs.labos };
+      for (const nom in listes) {
+        $("l_" + nom).innerHTML = listes[nom].map((l) => l.Nom).sort((a, b) => a.localeCompare(b)).map((n) => `<option value="${echapper(n)}">`).join("");
+        $("n_" + nom).textContent = saisie(nom) && !trouver(connus[nom], saisie(nom)) ? "Nouveau : sera créé à l'enregistrement" : "";
+      }
+    }
+    function afficherStatuts() {
+      $("f_statut").innerHTML = ["À faire", "En cours", ...droits2().cao ? ["CAO"] : []].map((s) => `<button type="button" data-statut="${s}" class="${s === statut ? "on" : ""}" style="background:${STATUTS[s]}">${s}</button>`).join("");
+    }
+    async function ouvrir() {
+      statut = "À faire";
+      refs = null;
+      afficherStatuts();
+      for (const c of CHAMPS) $("f_" + c).value = "";
+      for (const c of ["porteur", "labo", "equipe"]) $("n_" + c).textContent = "";
+      $("f_erreur").textContent = "";
+      $("f_affecter").hidden = true;
+      $("f_agent").innerHTML = "";
+      $("form").hidden = false;
+      $("form").scrollTop = 0;
+      $("f_designation").focus();
+      try {
+        const [agents] = await Promise.all([lireSiPermis("Agents"), lireReferences()]);
+        const actifs = agents.filter((a) => a.Nom && !a.Supprime);
+        $("f_affecter").hidden = !droits2().affecter || !actifs.length;
+        $("f_agent").innerHTML = `<option value="0">— moi / non affectée —</option>` + actifs.map((a) => `<option value="${a.id}">${echapper(a.Nom)}</option>`).join("");
+        proposer();
+      } catch (e) {
+        console.error(e);
+        $("f_erreur").textContent = "Listes non chargées. " + e.message;
+      }
+    }
+    async function reference(table, liste, nom, champs = {}) {
+      if (!nom) return null;
+      return trouver(liste, nom)?.id ?? ajouter(table, { Nom: nom, ...champs });
+    }
+    async function enregistrer() {
+      const champs = { Designation: saisie("designation"), Statut: statut }, quantite = lireNombre(saisie("quantite"));
+      if (!champs.Designation) throw new Error("La désignation est obligatoire.");
+      if (saisie("quantite") && !(quantite > 0)) throw new Error("Quantité invalide.");
+      if (quantite) champs.Quantite = quantite;
+      if (Number($("f_agent").value) && droits2().affecter) champs.Agent = Number($("f_agent").value);
+      if (saisie("projet")) champs.Projet = saisie("projet");
+      if (saisie("deadline")) champs.Deadline = Date.parse(saisie("deadline")) / 1e3;
+      await lireReferences();
+      const porteur = await reference("Porteurs", refs.porteurs, saisie("porteur"));
+      const labo = await reference("Laboratoires", refs.labos, saisie("labo"));
+      const equipe = await reference("Equipes", equipesDuLabo(labo && { id: labo }), saisie("equipe"), labo ? { Laboratoire: labo } : {});
+      if (porteur) champs.Porteur = porteur;
+      if (labo) champs.Laboratoire = labo;
+      if (equipe) champs.Equipe = equipe;
+      await ajouter("Planning", champs);
+      return champs;
+    }
+    $("nouvelle").onclick = ouvrir;
+    $("fermer").onclick = () => {
+      $("form").hidden = true;
+    };
+    for (const c of ["porteur", "labo", "equipe"]) $("f_" + c).addEventListener("input", proposer);
+    $("f_statut").addEventListener("click", (e) => {
+      if (e.target.dataset.statut) {
+        statut = e.target.dataset.statut;
+        afficherStatuts();
+      }
+    });
+    $("f_valider").onclick = async () => {
+      $("f_valider").disabled = true;
+      $("f_erreur").textContent = "";
+      try {
+        const cree = await enregistrer();
+        $("form").hidden = true;
+        message(`✓ « ${cree.Designation} » ajoutée au planning (${cree.Statut})`, 2600);
+        await recharger2();
+      } catch (e) {
+        console.error(e);
+        $("f_erreur").textContent = e.message;
+      } finally {
+        $("f_valider").disabled = false;
+      }
+    };
+  }
+
+  // src/widgets/mobile/dessin.js
+  var dernier = /* @__PURE__ */ new WeakMap();
+  var enCours = false;
+  var enDessin = () => enCours;
+  function redessiner(zone, html) {
+    if (dernier.get(zone) === html) return;
+    dernier.set(zone, html);
+    const champs = () => [...zone.querySelectorAll("[data-saisie]")];
+    const textes = new Map(champs().map((c) => [c.dataset.saisie, c.value]));
+    const actif = document.activeElement, cle = zone.contains(actif) ? actif.dataset.saisie : null, position = cle && actif.selectionStart;
+    enCours = true;
+    zone.innerHTML = html;
+    enCours = false;
+    for (const c of champs()) {
+      if (textes.has(c.dataset.saisie)) c.value = textes.get(c.dataset.saisie);
+      if (cle && c.dataset.saisie === cle) {
+        c.focus();
+        c.setSelectionRange(position, position);
+      }
+    }
+  }
+
+  // src/widgets/mobile/fournisseurs.js
+  var ARTICLES = "A_commander";
+  function creerFournisseurs({ recharger: recharger2 }) {
+    let fiches = null, recherche = "", ouverte = null;
+    const lienHtml = (l, texte2) => !l ? "" : l.url ? `<a href="${echapper(l.url)}" target="_blank" rel="noopener">${texte2}</a>` : `<span>${echapper(l.texte)}</span>`;
+    function ficheHtml(f, articles) {
+      const codes = enListe(f.Codes_NACRES), email = lireLien(f.Email), tel = String(f.Telephone || "");
+      return `<div class="fiche">${codes.length ? `<div class="pk">Code NACRES : ${codes.map(echapper).join(" · ")}</div>` : ""}
+      <div class="lk">${tel ? `<a href="tel:${echapper(tel.replace(/[^+\d]/g, ""))}">📞 ${echapper(tel)}</a>` : ""}${lienHtml(email, "✉️ " + echapper(email?.url?.replace(/^mailto:/i, "")))}${lienHtml(lireLien(f.Lien), "🔗 site")}</div>
+      ${f.Contact ? `<div class="pk">${echapper(f.Contact)}</div>` : ""}
+      <div class="pk">À commander${articles.length ? `<button class="cp">📋 Copier</button>` : ""}</div>
+      ${articles.map((a, i) => `<div class="art"><span>${echapper(a)}</span><button class="x" data-i="${i}" title="Retirer">✕</button></div>`).join("")}
+      <input class="add" data-saisie="article${f.id}" placeholder="＋ article à commander" enterkeyhint="done"></div>`;
+    }
+    function afficher2() {
+      if (!fiches) {
+        redessiner($("fournisseurs"), `<div class="vide">Chargement…</div>`);
+        return;
+      }
+      redessiner($("fournisseurs"), classer(fiches).filter((f) => correspond([f.Fournisseur, f.Codes_NACRES, f[ARTICLES], f.Contact].join(" "), recherche)).map((f) => {
+        const articles = enListe(f[ARTICLES]);
+        return `<div class="sec" data-id="${f.id}"><div class="sh"><span>${echapper(f.Fournisseur || "(sans nom)")}</span><span class="nb">${articles.length || ""}</span></div>
+          ${ouverte === f.id ? ficheHtml(f, articles) : ""}</div>`;
+      }).join("") || `<div class="vide">Aucun fournisseur.</div>`);
+    }
+    async function retirer(f, position) {
+      const article = enListe(f[ARTICLES])[position];
+      try {
+        await modifierListe(f.id, ARTICLES, (l) => remplacer(l, article, "", position));
+      } catch (e) {
+        signaler(e);
+        return;
+      }
+      proposerAnnulation("Ligne retirée", async () => {
+        await remettreElement(f.id, ARTICLES, article, position);
+        await recharger2();
+      });
+      await recharger2();
+    }
+    async function ajouterDepuis(champ) {
+      const texte2 = champ.value.trim(), id = Number(champ.closest(".sec").dataset.id), { saisie: saisie2 } = champ.dataset;
+      if (!texte2) return;
+      champ.value = "";
+      try {
+        await modifierListe(id, ARTICLES, (l) => [...l, texte2]);
+      } catch (e) {
+        signaler(e);
+        const c = document.querySelector(`[data-saisie="${saisie2}"]`);
+        if (c && !c.value) c.value = texte2;
+        return;
+      }
+      message("✓ Ajouté", 2e3);
+      await recharger2();
+    }
+    const zone = $("fournisseurs");
+    zone.addEventListener("click", async (e) => {
+      const f = fiches?.find((x) => x.id === Number(e.target.closest(".sec")?.dataset.id)), c = e.target.classList;
+      if (!f) return;
+      if (e.target.closest(".sh")) {
+        ouverte = ouverte === f.id ? null : f.id;
+        afficher2();
+      }
+      if (c.contains("x")) retirer(f, Number(e.target.dataset.i));
+      if (c.contains("cp")) message(await copier(enListe(f[ARTICLES]).join("\n")) ? "✓ Liste copiée" : "Copie impossible", 2e3);
+    });
+    zone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.classList.contains("add")) ajouterDepuis(e.target);
+    });
+    zone.addEventListener("focusout", (e) => {
+      if (!enDessin() && e.target.classList.contains("add")) ajouterDepuis(e.target);
+    });
+    champRecherche($("qf"), (v) => {
+      recherche = v;
+      afficher2();
+    });
+    return {
+      afficher: afficher2,
+      choisir() {
+        ouverte = null;
+      },
+      async lire() {
+        const lues = await lireTable(TABLE_FOURNISSEURS);
+        return () => {
+          fiches = lues;
+          afficher2();
+        };
+      }
+    };
+  }
+
+  // src/widgets/mobile/planning.js
+  var REFERENCES = { Porteur: "Porteurs", Agent: "Agents", Laboratoire: "Laboratoires", Equipe: "Equipes" };
+  var ACTIFS = ["À faire", "En cours"];
+  var texte = (v) => typeof v === "string" || typeof v === "number" ? String(v) : "";
+  async function lirePlanning() {
+    const [demandes, ...tables] = await Promise.all([lireTable("Planning"), ...Object.values(REFERENCES).map(lireSiPermis)]);
+    const noms = Object.keys(REFERENCES).map((col, i) => [col, new Map(tables[i].map((l) => [l.id, l.Nom]))]);
+    for (const d of demandes) for (const [col, nom] of noms) d[col] = texte(nom.get(d[col]));
+    return demandes;
+  }
+  function creerPlanning({ droits: droits2, recharger: recharger2 }) {
+    let demandes = null, recherche = "", occupe = false, ouverte = null;
+    let statut = preferences.lire("pm_statut", "actifs"), agent = preferences.lire("pm_agent", "");
+    function filtresHtml() {
+      const presents = new Set(demandes.map((d) => d.Statut)), agents = [...new Set(demandes.map((d) => d.Agent).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      if (agent !== "-" && !agents.includes(agent)) agent = "";
+      const choix = [["actifs", "À faire + En cours"], ["tous", "Tout"], ...Object.keys(STATUTS).filter((s) => presents.has(s)).map((s) => [s, s])];
+      const option = (v, nom) => `<option value="${echapper(v)}"${v === agent ? " selected" : ""}>${echapper(nom)}</option>`;
+      return choix.map(([v, nom]) => `<button class="filtre${v === statut ? " on" : ""}" data-filtre="${echapper(v)}">${echapper(nom)}</button>`).join("") + `<select id="agent">${option("", "Tous les agents")}${option("-", "Non affectées")}${agents.map((a) => option(a, a)).join("")}</select>`;
+    }
+    const visible = (d) => (statut === "tous" || (statut === "actifs" ? ACTIFS.includes(d.Statut) : d.Statut === statut)) && (!agent || d.Agent === (agent === "-" ? "" : agent)) && correspond([d.Designation, d.Projet, d.Porteur, d.Laboratoire, d.Equipe, d.Agent].map(texte).join(" "), recherche);
+    function actionsHtml(d) {
+      const statuts = ["À faire", "En cours", "En attente", "Terminé", "Annulé", ...droits2().cao ? ["CAO"] : []];
+      return `<div class="act"><div class="grid">${statuts.map((s) => `<button data-statut="${s}" class="${s === d.Statut ? "cur" : ""}" style="background:${STATUTS[s]}">${s}</button>`).join("")}</div>
+      ${ouverte.fin ? `<div class="fin"><input data-saisie="temps${d.id}" inputmode="decimal" placeholder="Temps passé (heures), ex. 0,5" autocomplete="off">
+        <div class="hint">0,5 = 30 min · « 1h30 » ou « 45min » acceptés</div>
+        <div class="row"><button class="ok">Terminer</button><button class="no">Annuler</button></div></div>` : ""}
+      <div class="err">${echapper(ouverte.erreur || "")}</div></div>`;
+    }
+    function carteHtml(d) {
+      const couleur = STATUTS[d.Statut] || "#98A2B3", niveau = alerte(d, aujourdhui()), tag = (t, classe = "") => `<span class="tag ${classe}">${echapper(t)}</span>`;
+      const date = (col, avant, classe) => enSecondes(d[col]) === null ? "" : tag(avant + formaterDate(d[col], "jourMois"), classe);
+      const lieu = [d.Laboratoire, d.Equipe].filter(Boolean).join(" / "), aFaire = ACTIFS.includes(d.Statut);
+      return `<div class="carte ${niveau}" data-id="${d.id}" style="border-left-color:${couleur}">
+      <div class="titre"><div class="des">${echapper(texte(d.Designation) || "(sans désignation)")}</div>
+        <span class="pill" style="background:${couleur}">${echapper(texte(d.Statut) || "—")}</span></div>
+      <div class="sub">${echapper([texte(d.Projet), d.Porteur].filter(Boolean).join(" · "))}${lieu ? "<br>" + echapper(lieu) : ""}</div>
+      <div class="tags">${d.Agent ? tag("👷 " + d.Agent) : ""}${d.Quantite > 0 && d.Quantite !== 1 ? tag("× " + nombre(d.Quantite, 2)) : ""}${date("Deadline", "⏱ ", niveau === "gris" ? "" : niveau)}${date("Demande_le", "Demandé le ")}${aFaire ? date("Sortie_estimee", "Sortie ≈ ") : ""}</div>
+      ${ouverte?.id === d.id ? actionsHtml(d) : ""}</div>`;
+    }
+    function afficher2() {
+      if (!demandes) return;
+      redessiner($("filtres"), filtresHtml());
+      const vues = demandes.filter(visible);
+      $("nombre").textContent = `${vues.length} demande${vues.length > 1 ? "s" : ""} · touche une carte pour changer son statut`;
+      redessiner($("liste"), vues.map(carteHtml).join("") || `<div class="vide">Aucune demande pour ces filtres.</div>`);
+    }
+    function afficherChiffres(d) {
+      if (!d) {
+        $("kpi").textContent = "";
+        return;
+      }
+      const ecart = d.Plus_8s - d.Plus_8s_J7;
+      $("kpi").innerHTML = `<div class="k r"><b>${echapper(d.Plus_8s)} <small>${ecart > 0 ? "▲ +" + ecart : ecart < 0 ? "▼ " + ecart : "="}</small></b>
+        <span>pièces en attente &gt; 8 semaines</span></div>
+      <div class="k bl"><b>${nombre(d.Semaines_de_stock)} sem.</b><span>délai · sortie ≈ ${formaterDate(d.Sortie_nouvelle_demande, "jourMois")}</span></div>`;
+    }
+    async function enregistrer(d, champs) {
+      if (occupe) return;
+      occupe = true;
+      try {
+        await mettreAJour("Planning", d.id, champs);
+        if (ouverte?.id === d.id) ouverte = null;
+        message(`✓ « ${texte(d.Designation) || "pièce"} » → ${champs.Statut}`, 2600);
+      } catch (e) {
+        console.error(e);
+        if (ouverte?.id === d.id) ouverte.erreur = e.message;
+        afficher2();
+        return;
+      } finally {
+        occupe = false;
+      }
+      await recharger2();
+    }
+    function choisir(d, nouveau) {
+      if (nouveau === d.Statut) return;
+      if (nouveau !== "Terminé") {
+        enregistrer(d, { Statut: nouveau, ...d.Statut === "Terminé" ? { Termine_le: null } : {} });
+        return;
+      }
+      if (!droits2().dureeObligatoire) {
+        enregistrer(d, { Statut: nouveau, Termine_le: aujourdhui() });
+        return;
+      }
+      ouverte = { id: d.id, fin: true };
+      afficher2();
+      document.querySelector(".fin input").focus();
+    }
+    function terminer(d) {
+      const heures = lireHeures(document.querySelector(".fin input").value);
+      if (heures === null) {
+        ouverte.erreur = "Indique le temps passé (ex. 0,5).";
+        afficher2();
+        return;
+      }
+      enregistrer(d, { Statut: "Terminé", Duree: Math.round(heures * 100) / 100, Termine_le: aujourdhui() });
+    }
+    $("filtres").addEventListener("click", (e) => {
+      if (!e.target.dataset.filtre) return;
+      statut = e.target.dataset.filtre;
+      preferences.ecrire("pm_statut", statut);
+      ouverte = null;
+      afficher2();
+    });
+    $("filtres").addEventListener("change", (e) => {
+      agent = e.target.value;
+      preferences.ecrire("pm_agent", agent);
+      afficher2();
+    });
+    $("liste").addEventListener("click", (e) => {
+      const d = demandes?.find((x) => x.id === Number(e.target.closest(".carte")?.dataset.id)), c = e.target.classList;
+      if (!d) return;
+      if (e.target.dataset.statut) choisir(d, e.target.dataset.statut);
+      else if (c.contains("ok")) terminer(d);
+      else if (c.contains("no")) {
+        ouverte = { id: d.id };
+        afficher2();
+      } else if (!e.target.closest(".act")) {
+        ouverte = ouverte?.id === d.id ? null : { id: d.id };
+        afficher2();
+      }
+    });
+    $("liste").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.closest(".fin")) document.querySelector(".fin .ok").click();
+    });
+    champRecherche($("q"), (v) => {
+      recherche = v;
+      afficher2();
+    });
+    return {
+      afficher: afficher2,
+      async lire() {
+        const [lues, tableau] = await Promise.all([lirePlanning(), lireSiPermis("Tableau_de_bord")]);
+        return () => {
+          demandes = lues;
+          afficherChiffres(tableau[0]);
+          afficher2();
+        };
+      }
+    };
+  }
+
+  // src/tableau/quadrants.js
+  var QUADRANTS = [
+    { cle: "Q1 · Urgent et important", titre: "Q1 : URGENT et IMPORTANT", sub: "Crise (30 %)", bref: "Crise", couleur: "#FDE4E2" },
+    { cle: "Q2 · Important, non urgent", titre: "Q2 : NON URGENT et IMPORTANT", sub: "Stratégique, nécessaire (50 %)", bref: "Stratégique", couleur: "#D1E9FF" },
+    { cle: "Q3 · Urgent, non important", titre: "Q3 : URGENT et NON IMPORTANT", sub: "Urgent pour les autres, pas pour moi. Délégation possible. (15 %)", bref: "Délégable", couleur: "#FEF0C7" },
+    { cle: "Q4 · Ni urgent ni important", titre: "Q4 : NON URGENT et NON IMPORTANT", sub: "Perte de temps. Délégation possible. (5 %)", bref: "Perte de temps", couleur: "#F2F4F7" }
+  ];
+
+  // src/widgets/mobile/taches.js
+  var lettre = (q) => q.cle.split(" · ")[0];
+  var VUES = {
+    taches: {
+      table: "Taches",
+      colonne: "Quadrant",
+      lireCases: async () => QUADRANTS.map((q) => ({ cle: q.cle, titre: `${lettre(q)} · ${q.bref}`, court: lettre(q), couleur: q.couleur }))
+    },
+    management: {
+      table: "Management",
+      colonne: "Personne",
+      dateFin: "Fait_le",
+      lireCases: async () => (await lireTable("Membres_management")).filter((m) => m.Nom).map((m) => ({ cle: m.Nom, titre: m.Nom, court: m.Nom, couleur: "#EEF4FF" }))
+    }
+  };
+  function creerTaches({ recharger: recharger2 }) {
+    let vue2 = "taches", taches2 = [], cases = null, ouverte = null;
+    const tacheDe = (el) => taches2.find((t) => t.id === Number(el.closest("[data-id]")?.dataset.id));
+    function tacheHtml(t) {
+      const fin = t.Fait && formaterDate(t.Fait_le, "jour");
+      return `<div class="it${t.Fait ? " fait" : ""}" data-id="${t.id}"><input type="checkbox" ${t.Fait ? "checked" : ""}><div class="tx">${echapper(t.Tache)}</div>${fin ? `<span class="okd">fait le ${fin}</span>` : `<span class="dt">${formaterDate(t.Ajoute_le, "jour")}</span>`}</div>` + (ouverte?.id !== t.id ? "" : `<div class="modif" data-id="${t.id}"><input data-saisie="tache${t.id}" value="${echapper(t.Tache)}">
+        <div class="choix">${cases.map((c) => `<button data-cle="${echapper(c.cle)}" class="${c.cle === ouverte.cle ? "cur" : ""}">${echapper(c.court)}</button>`).join("")}</div>
+        <div class="row"><button class="ok">Enregistrer</button><button class="del">Supprimer</button></div></div>`);
+    }
+    function caseHtml(c) {
+      const siennes = taches2.filter((t) => (t[VUES[vue2].colonne] || "") === c.cle).sort((a, b) => !!a.Fait - !!b.Fait || parOrdre(a, b));
+      return `<div class="sec"><div class="sh" style="background:${c.couleur}"><span>${echapper(c.titre)}</span><span class="nb">${siennes.filter((t) => !t.Fait).length}</span></div>
+      ${siennes.filter((t) => !(t.Fait && $("cache").checked)).map(tacheHtml).join("")}
+      ${c.cle ? `<input class="add" data-saisie="${vue2 + echapper(c.cle)}" data-cle="${echapper(c.cle)}" placeholder="＋ ajouter une tâche" enterkeyhint="done">` : ""}</div>`;
+    }
+    function afficher2() {
+      if (!cases) {
+        redessiner($("taches"), `<div class="vide">Chargement…</div>`);
+        return;
+      }
+      const connues = cases.map((c) => c.cle), autres = [...new Set(taches2.map((t) => t[VUES[vue2].colonne] || ""))].filter((cle) => !connues.includes(cle));
+      redessiner($("taches"), [...cases, ...autres.map((cle) => ({ cle, titre: cle || "Sans case", couleur: "#f2f4f7" }))].map(caseHtml).join("") || `<div class="vide">Aucune personne : ajoute-la depuis l'onglet Management sur ordinateur.</div>`);
+    }
+    async function agir(action) {
+      try {
+        await action();
+      } catch (e) {
+        signaler(e);
+        return;
+      }
+      await recharger2();
+    }
+    async function ajouterDepuis(champ) {
+      const texte2 = champ.value.trim(), { table, colonne } = VUES[vue2], { cle, saisie: saisie2 } = champ.dataset;
+      if (!texte2) return;
+      champ.value = "";
+      try {
+        await ajouter(table, { Tache: texte2, Fait: false, Ajoute_le: aujourdhui(), [colonne]: cle });
+      } catch (e) {
+        signaler(e);
+        const c = [...document.querySelectorAll(".add")].find((i) => i.dataset.saisie === saisie2);
+        if (c && !c.value) c.value = texte2;
+        return;
+      }
+      message("✓ Tâche ajoutée", 2e3);
+      await recharger2();
+    }
+    function enregistrer(t) {
+      const texte2 = document.querySelector(".modif input").value.trim(), { table, colonne } = VUES[vue2], { cle } = ouverte;
+      if (!texte2) {
+        message("Le texte de la tâche est vide.");
+        return;
+      }
+      agir(async () => {
+        await mettreAJour(table, t.id, { Tache: texte2, [colonne]: cle });
+        ouverte = null;
+        message("✓ Enregistré", 2e3);
+      });
+    }
+    const zone = $("taches");
+    zone.addEventListener("change", (e) => {
+      const t = e.target.type === "checkbox" && tacheDe(e.target), Fait = e.target.checked, { table, dateFin } = VUES[vue2];
+      if (!t) return;
+      agir(() => mettreAJour(table, t.id, { Fait, ...dateFin ? { [dateFin]: Fait ? aujourdhui() : null } : {} }).catch((erreur) => {
+        e.target.checked = !Fait;
+        throw erreur;
+      }));
+    });
+    zone.addEventListener("click", (e) => {
+      const t = tacheDe(e.target), c = e.target.classList, { table, colonne } = VUES[vue2];
+      if (!t || e.target.type === "checkbox") return;
+      if (e.target.closest(".it")) {
+        ouverte = ouverte?.id === t.id ? null : { id: t.id, cle: t[colonne] || "" };
+        afficher2();
+      } else if (e.target.dataset.cle != null) {
+        ouverte.cle = e.target.dataset.cle;
+        afficher2();
+      } else if (c.contains("ok")) enregistrer(t);
+      else if (c.contains("del")) agir(async () => {
+        const remettre = await supprimer(table, t.id);
+        ouverte = null;
+        proposerAnnulation("Tâche supprimée", async () => {
+          await remettre();
+          await recharger2();
+        });
+      });
+    });
+    zone.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      if (e.target.classList.contains("add")) ajouterDepuis(e.target);
+      if (e.target.closest(".modif")) document.querySelector(".modif .ok").click();
+    });
+    zone.addEventListener("focusout", (e) => {
+      if (!enDessin() && e.target.classList.contains("add")) ajouterDepuis(e.target);
+    });
+    $("cache").checked = !!preferences.lire("perso_cache");
+    $("cache").onchange = () => {
+      preferences.ecrire("perso_cache", $("cache").checked);
+      afficher2();
+    };
+    return {
+      afficher: afficher2,
+      choisir(nouvelle) {
+        if (nouvelle !== vue2) {
+          vue2 = nouvelle;
+          taches2 = [];
+          cases = null;
+        }
+        ouverte = null;
+      },
+      async lire() {
+        const lue = vue2, resultat = await Promise.all([VUES[lue].lireCases(), lireTable(VUES[lue].table)]);
+        return () => {
+          if (lue === vue2) {
+            [cases, taches2] = resultat;
+            afficher2();
+          }
+        };
+      }
+    };
+  }
+
+  // src/widgets/mobile/main.js
+  var PERIODE = 2e4;
+  var PATIENCE = 15e3;
+  var vue = "planning";
+  var droits = null;
+  var avecPatience = (promesse) => {
+    let minuterie2;
+    const limite = new Promise((_, rejeter) => {
+      minuterie2 = setTimeout(() => rejeter(new Error("Grist ne répond pas.")), PATIENCE);
+    });
+    return Promise.race([promesse, limite]).finally(() => clearTimeout(minuterie2));
+  };
+  var recharger = regrouper(async () => {
+    const demandee = vue;
+    try {
+      droits || (droits = await avecPatience(lireDroits()));
+      const appliquer = await avecPatience(ecrans[demandee].lire());
+      montrer(() => {
+        $("panne")?.remove();
+        $("nav").hidden = !droits.proprietaire;
+        if (demandee === vue) appliquer();
+      });
+    } catch (e) {
+      console.error(e);
+      afficherPanne(e);
+    }
+  });
+  var aMontrer = null;
+  var montrerApresClic = apresClic(() => aMontrer());
+  var montrer = (f) => {
+    aMontrer = f;
+    montrerApresClic();
+  };
+  function afficherPanne(e) {
+    const p = $("panne") || document.createElement("div");
+    p.id = "panne";
+    p.className = "err barre";
+    p.textContent = "⚠ Mise à jour impossible, nouvel essai dans un instant. " + e.message;
+    document.body.prepend(p);
+  }
+  var outils = { droits: () => droits || {}, recharger };
+  var taches = creerTaches(outils);
+  var ecrans = { planning: creerPlanning(outils), taches, management: taches, fournisseurs: creerFournisseurs(outils) };
+  creerFormulaire(outils);
+  $("nav").addEventListener("click", (e) => {
+    const choisie = e.target.closest("button")?.dataset.vue;
+    if (!choisie) return;
+    vue = choisie;
+    for (const b of $("nav").children) b.classList.toggle("on", b.dataset.vue === vue);
+    $("v_planning").hidden = vue !== "planning";
+    $("v_taches").hidden = ecrans[vue] !== taches;
+    $("v_fournisseurs").hidden = vue !== "fournisseurs";
+    ecrans[vue].choisir?.(vue);
+    ecrans[vue].afficher();
+    scrollTo(0, 0);
+    recharger();
+  });
+  var siVisible = () => {
+    if (!document.hidden) recharger();
+  };
+  setInterval(siVisible, PERIODE);
+  document.addEventListener("visibilitychange", siVisible);
+  addEventListener("focus", siVisible);
+  grist.ready({ requiredAccess: "full" });
+  grist.onRecords(recharger);
+  recharger();
+})();
+</script>
+</body></html>
