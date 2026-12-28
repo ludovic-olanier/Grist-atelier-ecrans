@@ -522,6 +522,7 @@ body.depot #v-plan{outline:3px dashed #1570ef;outline-offset:-4px}
   var dernier = /* @__PURE__ */ new WeakMap();
   var enCours = false;
   var enDessin = () => enCours;
+  var oublierDessin = (zone) => dernier.delete(zone);
   function redessiner(zone, html) {
     if (dernier.get(zone) === html) return;
     dernier.set(zone, html);
@@ -1288,6 +1289,7 @@ body.depot #v-plan{outline:3px dashed #1570ef;outline-offset:-4px}
       if (!td || !l) return;
       td.classList.remove("saisie");
       td.innerHTML = caseHtml(l, colonne(col));
+      oublierDessin(corps);
     }
     function marquer() {
       corps.querySelectorAll(".sel,.foc,.remp,.multi").forEach((e) => e.classList.remove("sel", "foc", "remp", "multi"));
