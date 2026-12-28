@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Réservations</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:#1d2433;font-size:13.5px;background:#fff;display:flex;flex-direction:column}
+#onglets{flex:none;display:flex;align-items:flex-end;gap:18px;padding:8px 16px 0;border-bottom:1px solid #e4e7ec;background:#f7f7f8}
+.og{background:none;border:0;padding:0;cursor:pointer;font:inherit;font-weight:600;font-size:12.5px;color:#8a909c;display:flex;flex-direction:column;gap:6px;min-width:120px;text-align:center}
+.og::after{content:"";display:block;height:4px;background:#d8dbe0}
+.og.on{color:#1d2433}.og.on::after{background:#6b7280}
+.vue{flex:1;min-height:0;overflow:auto}
+.btn{font:inherit;font-size:13px;border:1px solid #0d2b5c;background:#0d2b5c;color:#fff;border-radius:8px;padding:6px 14px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn.cl{background:#fff;color:#0d2b5c;border-color:#c5cad6}
+.btn.rg{background:#fff;color:#d92d20;border-color:#fda29b}
+.btn:disabled{opacity:.5;cursor:default}
+.chip{font:inherit;font-size:12.5px;border:1px solid #d0d5dd;border-radius:999px;background:#fff;padding:4px 12px;cursor:pointer;color:#475467;display:inline-flex;align-items:center;gap:6px}
+.chip.on{color:#fff;border-color:transparent}
+.chip input{margin:0}
+.pt{display:inline-block;width:9px;height:9px;border-radius:50%}
+input,select,textarea{font:inherit;border:1px solid #d0d5dd;border-radius:7px;padding:5px 8px;color:#1d2433;background:#fff}
+textarea{width:100%;resize:vertical}
+.lbl{font-size:11px;color:#667085;font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.k{font-size:12px;color:#667085}
+.vide{padding:30px;color:#667085;text-align:center}
+.badge{display:inline-block;border-radius:6px;padding:1px 7px;font-size:11.5px;font-weight:600;background:#ecfdf3;color:#067647}
+.badge.g{background:#f2f4f7;color:#475467}
+.badge.o{background:#fff4e5;color:#b54708}
+.actions{display:flex;gap:8px;justify-content:space-between}
+/* machines */
+#cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px;padding:16px}
+.carte{border:1px solid #e4e7ec;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:#fff}
+.ph{height:180px;background:#f2f4f7 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#98a2b3;font-size:13px;position:relative}
+.ph .up{position:absolute;right:8px;bottom:8px}
+.cc{padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.cc h2{margin:0;font-size:17px;display:flex;align-items:center;gap:8px}
+.cc .nom{font-size:16px;font-weight:700}
+.reglages{display:flex;gap:8px;align-items:center}
+.reglages label{font-size:12px}
+.reglages [type=color]{padding:0;width:40px;height:26px}
+.car,.me{white-space:pre-line;color:#344054;font-size:13px}
+.me{margin-top:6px}
+.cc details{border-top:1px solid #f2f4f7;padding-top:6px}
+.cc summary{cursor:pointer;font-weight:600;color:#0d2b5c}
+.taux{background:#f7f9fc;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#344054;line-height:1.6}
+.taux b{color:#0d2b5c}
+.bas{display:flex;justify-content:flex-end;margin-top:auto;padding-top:6px}
+.ajout{font:inherit;background:none;border:2px dashed #d0d5dd;border-radius:12px;min-height:200px;color:#667085;cursor:pointer;font-weight:600}
+/* calendrier */
+#barre{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid #e4e7ec;position:sticky;top:0;background:#fff;z-index:5}
+#sem{font-weight:700;min-width:210px;text-align:center}
+#barre .recherche{width:240px}
+#cal{display:flex;padding:0 14px 14px;position:relative}
+#cal .vide{flex:1}
+#heures{flex:none;width:44px;position:relative}
+#heures div{position:absolute;right:6px;font-size:11px;color:#98a2b3;transform:translateY(-6px)}
+.jour{flex:1;border-left:1px solid #eaecf0}
+.jour:last-child{border-right:1px solid #eaecf0}
+.tete{text-align:center;font-size:12px;font-weight:600;color:#475467;border-bottom:1px solid #d0d5dd;padding-top:4px;line-height:1.25}
+.tete.auj{color:#1570ef}
+.col{position:relative;cursor:copy}
+.col.passe{background:#fafafa}
+.voie{position:absolute;top:0;bottom:0;border-left:1px dashed #eaecf0}
+.voie:first-of-type{border-left:0}
+.voies{display:flex;margin-top:4px;font-size:10px;font-weight:600;color:#667085}
+.voies span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-top:2px}
+.ligne{position:absolute;left:0;right:0;border-top:1px solid #f2f4f7;pointer-events:none}
+.ligne.h{border-top-color:#e4e7ec}
+.ev{position:absolute;left:3px;right:3px;border-radius:6px;padding:3px 6px;font-size:11.5px;line-height:1.25;color:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.15);cursor:pointer;user-select:none;z-index:2}
+.ev.mod{cursor:grab;touch-action:none}
+.ev.autre{background:#d0d5dd!important;color:#475467}
+.ev.indispo{background:repeating-linear-gradient(45deg,#98a2b3,#98a2b3 6px,#b3bac5 6px,#b3bac5 12px)!important;color:#fff}
+.ev.sel{outline:2px solid #1d2433;outline-offset:1px}
+.ev.pale{opacity:.2}
+.ev .fx{font-size:10.5px;font-weight:700;margin-top:1px}
+.ev .poig{position:absolute;left:0;right:0;bottom:0;height:8px;cursor:ns-resize}
+.ev .poig::after{content:"";position:absolute;left:50%;bottom:2px;width:22px;margin-left:-11px;height:3px;border-radius:2px;background:rgba(255,255,255,.7);pointer-events:none}
+.maint{position:absolute;left:0;right:0;border-top:2px solid #f04438;pointer-events:none;z-index:3}
+#panneau{position:fixed;right:14px;top:60px;width:290px;max-height:calc(100% - 74px);overflow:auto;background:#fff;border:1px solid #d0d5dd;border-radius:12px;box-shadow:0 10px 30px rgba(16,24,40,.18);padding:14px;z-index:20;font-size:13px;display:flex;flex-direction:column;align-items:stretch;gap:8px}
+#panneau h3{margin:0;font-size:15px}
+#panneau .badge{align-self:flex-start}
+#panneau .l{display:flex;flex-direction:column;gap:3px}
+#panneau .x{position:absolute;right:10px;top:8px;border:0;background:none;font-size:18px;cursor:pointer;color:#667085}
+/* temps et devis */
+#v-temps{padding:16px}
+.enTete{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap}
+.enTete h2{margin:0;font-size:18px}
+.enTete div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.enTete .recherche{width:300px}
+.kpis{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.kpi{border:1px solid #e4e7ec;border-radius:10px;padding:10px 14px;min-width:150px}
+.kpi .v{font-size:22px;font-weight:800;color:#0d2b5c}
+.kpi .t{font-size:12px;color:#667085}
+table.t{border-collapse:collapse;width:100%;font-size:13px}
+.t th{text-align:left;background:#f7f7f8;color:#475467;font-size:12px;padding:6px 8px;border-bottom:1px solid #d0d5dd}
+.t td{padding:6px 8px;border-bottom:1px solid #eaecf0;vertical-align:top}
+.t .n{text-align:right;white-space:nowrap}
+.t .tot td{font-weight:700;border-top:2px solid #d0d5dd}
+.t .coche{background:#eff4ff}
+.grp{border:1px solid #e4e7ec;border-radius:10px;margin-bottom:12px;overflow:hidden}
+.gh{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 12px;background:#f9fafb;border-bottom:1px solid #eaecf0}
+.gh .plier{padding:0 7px}
+.gh .qui{flex:1;min-width:180px}.gh .qui b{font-size:14.5px}
+.gh .envoyer{padding:5px 9px}.gh svg{vertical-align:middle}
+.gk{display:flex;gap:16px;font-size:12px;color:#667085}
+.gk b{color:#0d2b5c;font-size:13px}
+.grp th:first-child{width:28px}
+/* accès fablab */
+#v-fablab{display:flex;flex-direction:column;overflow:hidden}
+#v-fablab .outils{flex:none;display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid #e4e7ec}
+#v-fablab h2{font-size:16px;margin:0 auto 0 0}
+#v-fablab .zone{flex:1;min-height:0;overflow:auto}
+#fbZone{display:flex;gap:6px;align-items:center}
+#fbNom{width:220px}
+#fbTab{border-collapse:separate;border-spacing:0;table-layout:fixed}
+#fbTab th{overflow:hidden;text-overflow:ellipsis;position:sticky;top:0;background:#f7f7f8;font-size:12px;font-weight:600;color:#475467;padding:7px 10px;border-bottom:1px solid #d0d5dd;border-right:1px solid #eaecf0;white-space:nowrap;text-align:left;z-index:1}
+#fbTab td{padding:6px 10px;border-bottom:1px solid #eaecf0;border-right:1px solid #f2f4f7;white-space:pre-line;overflow-wrap:anywhere;vertical-align:top;cursor:text}
+#fbTab td:hover{background:#F5F8FF}
+#fbTab td.edit{padding:0;box-shadow:inset 0 0 0 2px #1570ef}
+#fbTab textarea{min-height:34px;border:0;outline:0;padding:6px 10px;display:block}
+#fbTab td.x{text-align:center;cursor:pointer;color:#D92D20;font-weight:800;opacity:.5;padding:6px 4px}
+#fbTab td.x:hover{opacity:1;background:#FEE4E2}
+#fbTab .poig{position:absolute;right:0;top:0;bottom:0;width:14px;cursor:col-resize;touch-action:none}
+#fbTab .poig::after{content:"";position:absolute;left:11px;top:5px;bottom:5px;width:2px;border-radius:2px;background:#d0d5dd}
+#fbTab .poig:hover::after{background:#1570ef;top:0;bottom:0}
+/* adresse e-mail du destinataire */
+#dlg{position:fixed;inset:0;background:rgba(16,24,40,.35);display:flex;align-items:center;justify-content:center;z-index:30}
+#dlg .bx{background:#fff;border-radius:12px;padding:18px;width:min(400px,92vw);box-shadow:0 20px 40px rgba(0,0,0,.2)}
+#dlg h3,#dlg p{margin:0 0 10px}
+#dlg input{width:100%;margin-bottom:6px}
+#dlg .actions{justify-content:flex-end}
+</style></head><body>
+<div id="onglets"></div>
+<div class="vue" id="v-machines" hidden><div id="cartes"></div></div>
+<div class="vue" id="v-calendrier" hidden>
+  <div id="barre">
+    <span id="chipsM"></span>
+    <button class="chip" id="prec" title="Semaine précédente">‹</button><span id="sem"></span><button class="chip" id="suiv" title="Semaine suivante">›</button>
+    <button class="chip" id="auj">Aujourd'hui</button>
+    <label class="chip"><input type="checkbox" id="we"> Week-end</label>
+    <input type="search" id="rqC" placeholder="Rechercher (labo, startup, nom, e-mail…)">
+  </div>
+  <div id="cal"></div>
+</div>
+<div class="vue" id="v-temps" hidden>
+  <div class="enTete"><h2 id="titreT"></h2><div>
+    <input type="search" id="rqT" placeholder="Rechercher (labo, startup, nom, e-mail, machine…)">
+    <select id="tri"><option value="nom">Tri : labo / startup (A→Z)</option><option value="montant">Tri : montant à facturer</option></select>
+    <label class="chip" id="masquer"><input type="checkbox" id="masq"> Masquer les créneaux déjà dans un devis</label>
+    <select id="an"></select></div></div>
+  <div id="temps"></div>
+</div>
+<div class="vue" id="v-fablab" hidden>
+  <div class="outils"><h2>🔑 Accès fablab CP</h2><span class="k">Clique sur une case pour la modifier · Ctrl+Entrée pour valider</span>
+    <form id="fbZone" hidden><input id="fbNom" placeholder="Nom de la nouvelle équipe" autocomplete="off"><button class="btn">Ajouter</button><button type="button" class="btn cl" id="fbAnnuler">Annuler</button></form>
+    <button class="btn cl" id="fbCol">＋ Équipe</button><button class="btn" id="fbAjouter">＋ Ligne</button></div>
+  <div class="zone"><table id="fbTab"></table></div>
+</div>
+<div id="panneau" hidden></div>
+<div id="dlg" hidden></div>
+<datalist id="emails"></datalist><datalist id="clients"></datalist>
+<script>
+(() => {
+  // src/commun/texte.js
+  var ENTITES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var echapper = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITES[c]);
+  var sansAccents = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  function correspond(texte, recherche) {
+    const t = sansAccents(texte);
+    return sansAccents(recherche).split(/\s+/).every((mot) => t.includes(mot));
+  }
+  var euros = (v) => v == null || v === "" ? "" : Number(v).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+
+  // src/commun/dates.js
+  var FORMATS = {
+    jour: { day: "2-digit", month: "2-digit" },
+    jourMois: { day: "numeric", month: "short" },
+    court: { day: "2-digit", month: "2-digit", year: "2-digit" },
+    normal: { day: "2-digit", month: "2-digit", year: "numeric" },
+    abrege: { day: "numeric", month: "short", year: "numeric" },
+    long: { day: "numeric", month: "long", year: "numeric" }
+  };
+  function enSecondes(v) {
+    const s2 = v && typeof v.getTime === "function" ? v.getTime() / 1e3 : v;
+    return typeof s2 === "number" && Number.isFinite(s2) ? s2 : null;
+  }
+  function formaterDate(v, format = "normal") {
+    const s2 = enSecondes(v);
+    return s2 === null ? "" : new Date(s2 * 1e3).toLocaleDateString("fr-FR", { timeZone: "UTC", ...FORMATS[format] });
+  }
+  function aujourdhui(maintenant2 = /* @__PURE__ */ new Date()) {
+    return Date.UTC(maintenant2.getFullYear(), maintenant2.getMonth(), maintenant2.getDate()) / 1e3;
+  }
+
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne = { id };
+      for (const k of cles) ligne[k] = table[k][i];
+      return ligne;
+    });
+  }
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var lireSiPermis = (nom) => lireTable(nom).catch((e) => {
+    if (e.refus) return [];
+    throw e;
+  });
+  var lireReglages = async () => Object.fromEntries((await lireSiPermis("Reglages")).map((l) => [l.Cle, String(l.Valeur || "")]));
+  async function peutLire(nom) {
+    try {
+      await lireTable(nom);
+      return true;
+    } catch (e) {
+      if (e.refus) return false;
+      throw e;
+    }
+  }
+  async function modifier(actions) {
+    try {
+      return (await grist.docApi.applyUserActions(actions))?.retValues ?? [];
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var ajouter = async (table, champs) => (await modifier([["AddRecord", table, null, champs]]))[0];
+  var mettreAJour = (table, id, champs) => modifier([["UpdateRecord", table, id, champs]]);
+  var colonnesConnues = /* @__PURE__ */ new Map();
+  async function colonnesDonnees(table) {
+    if (!colonnesConnues.has(table)) {
+      const [tables, colonnes] = await Promise.all([lireTable("_grist_Tables"), lireTable("_grist_Tables_column")]);
+      const parent2 = tables.find((t) => t.tableId === table)?.id;
+      colonnesConnues.set(table, colonnes.filter((c) => c.parentId === parent2 && !c.isFormula && !c.colId.startsWith("gristHelper_")).map((c) => c.colId));
+    }
+    return colonnesConnues.get(table);
+  }
+  async function lireColonnes(table) {
+    const [tables, colonnes] = await Promise.all([lireTable("_grist_Tables"), lireTable("_grist_Tables_column")]);
+    const parent2 = tables.find((t) => t.tableId === table)?.id;
+    return colonnes.filter((c) => c.parentId === parent2 && !/^(manualSort|gristHelper_)/.test(c.colId)).sort((a, b) => (a.parentPos || 0) - (b.parentPos || 0)).map((c) => ({ id: c.colId, titre: c.label || c.colId }));
+  }
+  async function ajouterColonne(table, id, titre) {
+    await modifier([["AddColumn", table, id, { type: "Text", label: titre, isFormula: false }]]);
+    colonnesConnues.delete(table);
+  }
+  var champsRestaurables = (ligne, colonnes) => Object.fromEntries(colonnes.filter((c) => c in ligne).map((c) => [c, ligne[c]]));
+  async function supprimer(table, id) {
+    const ligne = (await lireTable(table)).find((l) => l.id === id);
+    if (!ligne) throw new ErreurGrist("Cette ligne n'existe plus.");
+    const champs = champsRestaurables(ligne, await colonnesDonnees(table));
+    await modifier([["RemoveRecord", table, id]]);
+    return () => modifier([["AddRecord", table, id, champs]]);
+  }
+  function regrouper(charger) {
+    let enCours2 = null, encore = false;
+    return function lancer() {
+      if (enCours2) {
+        encore = true;
+        return enCours2;
+      }
+      enCours2 = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours2 = null;
+        }
+      })();
+      return enCours2;
+    };
+  }
+  var acces = null;
+  async function adressesPieces() {
+    if (!acces || Date.now() > acces.limite) {
+      const jeton = await grist.docApi.getAccessToken({ readOnly: true });
+      acces = { ...jeton, limite: Date.now() + (jeton.ttlMsecs || 0) / 2 };
+    }
+    const { baseUrl, token } = acces;
+    return (id) => `${baseUrl}/attachments/${id}/download?auth=${token}`;
+  }
+  async function envoyerPiece(fichier) {
+    const { baseUrl, token } = await grist.docApi.getAccessToken({ readOnly: false }), corps = new FormData();
+    corps.append("upload", fichier, fichier.name);
+    const reponse = await fetch(`${baseUrl}/attachments?auth=${token}`, { method: "POST", body: corps });
+    if (!reponse.ok) throw new ErreurGrist(`Envoi du fichier refusé (${reponse.status}).`);
+    return ["L", ...await reponse.json()];
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var STYLE_BOUTON = "background:#fff;color:#1d2433;border:0;border-radius:5px;padding:4px 10px;cursor:pointer;font-weight:600;font-size:13px";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte, duree2, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree2);
+  }
+  var message = (texte, duree2 = 4500) => afficher(texte, duree2);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+  function proposerAnnulation(texte, annuler, duree2 = 12e3) {
+    const b = document.createElement("button");
+    b.textContent = "↶ Annuler";
+    b.style.cssText = STYLE_BOUTON;
+    b.onclick = async () => {
+      bandeau.remove();
+      try {
+        await annuler();
+      } catch (e) {
+        signaler(e);
+      }
+    };
+    afficher(texte, duree2, b);
+  }
+  var preferences = {
+    lire(cle, defaut = null) {
+      try {
+        const v = localStorage.getItem(cle);
+        return v === null ? defaut : JSON.parse(v);
+      } catch {
+        return defaut;
+      }
+    },
+    ecrire(cle, valeur) {
+      try {
+        localStorage.setItem(cle, JSON.stringify(valeur));
+      } catch {
+      }
+    }
+  };
+  function ajouterStyle(css) {
+    const s2 = document.createElement("style");
+    s2.textContent = css;
+    document.head.append(s2);
+  }
+  function champRecherche(champ, prevenir) {
+    ajouterStyle(".recherche{position:relative;display:inline-flex}.recherche input{width:100%;padding-right:26px}.recherche input::-webkit-search-cancel-button{display:none}.recherche button{position:absolute;right:7px;top:50%;margin-top:-8px;width:16px;height:16px;border:0;border-radius:50%;background:#98a2b3;color:#fff;font:bold 9px/16px Arial,sans-serif;padding:0;cursor:pointer}");
+    const cadre = document.createElement("span"), croix = document.createElement("button");
+    cadre.className = "recherche";
+    croix.type = "button";
+    croix.title = "Effacer la recherche";
+    croix.textContent = "✕";
+    champ.replaceWith(cadre);
+    cadre.append(champ, croix);
+    const maj = () => {
+      croix.hidden = !champ.value;
+      prevenir(champ.value);
+    };
+    champ.addEventListener("input", maj);
+    croix.onclick = () => {
+      champ.value = "";
+      maj();
+      champ.focus();
+    };
+    croix.hidden = !champ.value;
+    return { vider() {
+      champ.value = "";
+      maj();
+    } };
+  }
+  function apresClic(afficher3) {
+    let appuye = false, demande = false;
+    document.addEventListener("pointerdown", () => {
+      appuye = true;
+    }, true);
+    for (const type of ["pointerup", "pointercancel", "dragend"]) document.addEventListener(type, () => setTimeout(() => {
+      appuye = false;
+      if (demande) {
+        demande = false;
+        afficher3();
+      }
+    }, 0), true);
+    return () => {
+      if (appuye) demande = true;
+      else afficher3();
+    };
+  }
+  var chargerBibliotheque = (adresse, empreinte, page = document) => new Promise((resolve, reject) => {
+    const s2 = page.createElement("script");
+    Object.assign(s2, { src: adresse, integrity: empreinte, crossOrigin: "anonymous", onload: resolve });
+    s2.onerror = () => {
+      s2.remove();
+      reject(new Error("Un module nécessaire n'a pas pu être chargé. Vérifie la connexion."));
+    };
+    page.head.append(s2);
+  });
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+
+  // src/commun/clients.js
+  var normaliser = (v) => String(v || "").trim().toLowerCase();
+  var estStartup = (l) => /^startups?$/.test(sansAccents(l.Nom).trim());
+  function startups(labos, equipes) {
+    const parent2 = labos.find(estStartup);
+    return equipes.filter((e) => parent2 && e.Laboratoire === parent2.id && e.Nom);
+  }
+  function laboratoiresProposes(labos, equipes) {
+    const noms = new Set(startups(labos, equipes).map((e) => normaliser(e.Nom)));
+    return labos.filter((l) => !noms.has(normaliser(l.Nom)));
+  }
+  function nomsClients(labos, equipes) {
+    const noms = [...laboratoiresProposes(labos, equipes).filter((l) => !estStartup(l)), ...startups(labos, equipes)].map((l) => String(l.Nom || "").trim());
+    return [...new Set(noms.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  }
+
+  // src/commun/dessin.js
+  var dernier = /* @__PURE__ */ new WeakMap();
+  var enCours = false;
+  var enDessin = () => enCours;
+  function redessiner(zone, html) {
+    if (dernier.get(zone) === html) return;
+    dernier.set(zone, html);
+    const champs = () => [...zone.querySelectorAll("[data-saisie]")];
+    const textes = new Map(champs().filter((c) => c.value !== c.defaultValue).map((c) => [c.dataset.saisie, c.value]));
+    const actif = document.activeElement, cle = zone.contains(actif) ? actif.dataset.saisie : null, position = cle && actif.selectionStart;
+    enCours = true;
+    zone.innerHTML = html;
+    enCours = false;
+    for (const c of champs()) {
+      if (textes.has(c.dataset.saisie)) c.value = textes.get(c.dataset.saisie);
+      if (cle && c.dataset.saisie === cle) {
+        c.focus();
+        c.setSelectionRange(position, position);
+      }
+    }
+  }
+
+  // src/widgets/reservations/machines.js
+  var COULEUR = "#1570EF";
+  var liens = (v) => echapper(v).replace(/https?:\/\/[^\s<]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+  function creerMachines({ etat: etat2, agir: agir2, reserver }) {
+    let adresse = null;
+    function ficheHtml(m) {
+      const admin = etat2.droits.admin, piece = Array.isArray(m.Photo) ? m.Photo[1] : null, photo = piece && adresse ? adresse(piece) : "";
+      const saisie = (col) => `data-col="${col}" data-saisie="${col}${m.id}"`;
+      return `<div class="carte" data-id="${m.id}"><div class="ph"${photo ? ` style="background-image:url('${echapper(photo)}')"` : ""}>${photo ? "" : "Pas de photo"}${admin ? `<label class="btn cl up">📷 Photo<input type="file" accept="image/*" hidden></label>` : ""}</div><div class="cc">${admin ? `<input class="nom" ${saisie("Nom")} value="${echapper(m.Nom)}"><div class="reglages"><span class="lbl">Couleur</span>
+          <input type="color" data-col="Couleur" value="${echapper(m.Couleur || COULEUR)}"><label><input type="checkbox" data-col="Active"${m.Active !== false ? " checked" : ""}> visible</label></div>
+          <span class="lbl">Caractéristiques</span><textarea ${saisie("Caracteristiques")} rows="4">${echapper(m.Caracteristiques)}</textarea>
+          <span class="lbl">Mode d'emploi</span><textarea ${saisie("Mode_emploi")} rows="5">${echapper(m.Mode_emploi)}</textarea>` : `<h2><span class="pt" style="background:${echapper(m.Couleur || COULEUR)}"></span>${echapper(m.Nom)}</h2><div class="car">${liens(m.Caracteristiques)}</div>
+          <details><summary>Mode d'emploi</summary><div class="me">${liens(m.Mode_emploi)}</div></details>`}
+      <div class="taux">Taux horaire (prestation de fabrication)<br><b>${euros(m.Taux_interne || 0)} HT/h</b> interne${etat2.reglages.emails_internes ? " : " + echapper(etat2.reglages.emails_internes) : ""}<br>
+        <b>${euros(m.Taux_externe_prive || 0)} HT/h</b> externe privé${etat2.reglages.emails_internes ? " : autres e-mails" : ""}</div>
+      <div class="bas"><button class="btn reserver">⏰ Réserver</button></div></div></div>`;
+    }
+    function afficher3() {
+      redessiner($("cartes"), etat2.machines.map(ficheHtml).join("") + (etat2.droits.admin ? `<button class="ajout">＋ Ajouter une machine</button>` : etat2.machines.length ? "" : `<div class="vide">Aucune machine.</div>`));
+    }
+    $("cartes").addEventListener("click", (e) => {
+      if (e.target.classList.contains("reserver")) reserver(Number(e.target.closest(".carte").dataset.id));
+      if (e.target.classList.contains("ajout")) agir2(() => ajouter("Machines", { Nom: "Nouvelle machine", Active: true, Couleur: "#7A5AF8" }));
+    });
+    $("cartes").addEventListener("change", (e) => {
+      const id = Number(e.target.closest(".carte").dataset.id), { col } = e.target.dataset;
+      if (e.target.type === "file" && e.target.files[0]) agir2(async () => {
+        await mettreAJour("Machines", id, { Photo: await envoyerPiece(e.target.files[0]) });
+        message("Photo enregistrée");
+      });
+      else if (col) agir2(() => mettreAJour("Machines", id, { [col]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+    });
+    return {
+      afficher: afficher3,
+      /** Sans jeton d'accès, les fiches s'affichent sans photo. */
+      async preparer() {
+        adresse = await adressesPieces().catch((e) => {
+          console.error(e);
+          return null;
+        });
+      }
+    };
+  }
+
+  // src/widgets/reservations/modele.js
+  var RESERVATION = "Réservation";
+  var INDISPONIBLE = "Indisponible";
+  var PUBLICS = ["Interne", "Partenaire (labo dont la tutelle finance l'UAR)", "Externe académique (autres tutelles)", "Externe privé"];
+  var PRESTATION = "Prestation de fabrication";
+  var enDate = (s2) => new Date(s2 * 1e3);
+  var secondes = (d) => Math.round(d.getTime() / 1e3);
+  function lundi(d) {
+    const x2 = new Date(d);
+    x2.setHours(0, 0, 0, 0);
+    x2.setDate(x2.getDate() - (x2.getDay() + 6) % 7);
+    return x2;
+  }
+  function plusJours(d, n) {
+    const x2 = new Date(d);
+    x2.setDate(x2.getDate() + n);
+    return x2;
+  }
+  var heure = (s2) => {
+    const d = enDate(s2);
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  };
+  var horaire = (r) => `${heure(r.Debut)}–${heure(r.Fin)}`;
+  var jour = (s2) => {
+    const d = enDate(s2);
+    return formaterDate(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 1e3);
+  };
+  function duree(heures) {
+    const minutes = Math.round((heures || 0) * 60), m = minutes % 60;
+    return `${Math.floor(minutes / 60)} h${m ? " " + String(m).padStart(2, "0") : ""}`;
+  }
+  var nettoyer = (r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Array.isArray(v) ? "" : v]));
+  var visible = (r, gestion) => gestion || Boolean(r.Email);
+  var modifiable = (r, gestion, instant) => gestion || visible(r, gestion) && !r.Devis && r.Type === RESERVATION && r.Fin > instant;
+  var chevauche = (reservations, machine, debut, fin, sauf) => reservations.some((r) => r.id !== sauf && r.Machine === machine && r.Debut < fin && debut < r.Fin);
+  function nomPour(email, reservations) {
+    return reservations.find((r) => r.Email === email && r.Nom)?.Nom || email.split("@")[0].split(/[._-]+/).filter(Boolean).map((m) => m[0].toUpperCase() + m.slice(1)).join(" ");
+  }
+  var dernierClient = (reservations) => [...reservations].sort((a, b) => b.Debut - a.Debut).find((r) => r.Client)?.Client || "";
+  var somme = (reservations, col) => reservations.reduce((s2, r) => s2 + (Number(r[col]) || 0), 0);
+  function parClient(reservations, instant) {
+    const groupes = /* @__PURE__ */ new Map();
+    for (const r of reservations) {
+      const cle = r.Client ? "c:" + r.Client : "e:" + (r.Email || "");
+      if (!groupes.has(cle)) groupes.set(cle, { cle, client: r.Client || "", email: r.Client ? "" : r.Email || "", creneaux: [] });
+      groupes.get(cle).creneaux.push(r);
+    }
+    const distincts = (l, col) => [...new Set(l.map((r) => r[col]).filter(Boolean))].join(", ");
+    return [...groupes.values()].map((g) => ({
+      ...g,
+      noms: distincts(g.creneaux, "Nom"),
+      publics: distincts(g.creneaux, "Public"),
+      titre: g.client || distincts(g.creneaux, "Nom") || g.email || "(sans nom)",
+      aFacturer: g.creneaux.filter((r) => !r.Devis && r.Fin <= instant),
+      factures: g.creneaux.filter((r) => r.Devis),
+      dernierDevis: Math.max(0, ...g.creneaux.map((r) => r.Devis || 0))
+    }));
+  }
+  var parTitre = (a, b) => sansAccents(a.titre).localeCompare(sansAccents(b.titre));
+  var publicDevis = (v) => PUBLICS.includes(v) ? v : "Externe privé";
+  function laboDuDevis(labos, client, email) {
+    const cle = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, ""), domaine = cle((email.split("@")[1] || "").split(".")[0]);
+    return client && labos.find((l) => cle(l.Nom) === cle(client)) || domaine && labos.find((l) => cle(l.Nom) === domaine) || null;
+  }
+  function lignesDevis(creneaux, nomMachine, pour) {
+    return [...new Set(creneaux.map((r) => r.Machine))].map((machine) => {
+      const siens = creneaux.filter((r) => r.Machine === machine), debuts = siens.map((r) => r.Debut);
+      const premier = jour(Math.min(...debuts)), dernier2 = jour(Math.max(...debuts));
+      const periode = premier === dernier2 ? `le ${premier}` : `du ${premier} au ${dernier2}`;
+      return {
+        Reference: PRESTATION,
+        Quantite: Math.round(somme(siens, "Duree_h") * 100) / 100,
+        Prix: null,
+        Designation: `${nomMachine(machine)} — ${siens.length} créneau${siens.length > 1 ? "x" : ""} ${periode}${pour ? ` (${pour})` : ""}`
+      };
+    });
+  }
+
+  // src/widgets/reservations/panneau.js
+  var CHAMPS = ["Type", "Client", "Email", "Nom", "Note"];
+  function creerPanneau({ etat: etat2, agir: agir2, machine, peutModifier, fermer }) {
+    const panneau = $("panneau");
+    let affiche = null, modifie = false;
+    const champ = (nom) => panneau.querySelector(`[data-champ="${nom}"]`);
+    function html(r) {
+      const { gestion } = etat2.droits, modif = peutModifier(r), mien = visible(r, gestion), indispo = r.Type === INDISPONIBLE;
+      const ligne = (titre, contenu) => `<div class="l"><span class="lbl">${titre}</span>${contenu}</div>`;
+      const saisie = (titre, nom, liste) => ligne(titre, `<input data-champ="${nom}"${liste ? ` list="${liste}"` : ""} value="${echapper(r[nom])}">`);
+      const details = indispo ? `<div class="badge g">Plage indisponible</div>` : !mien ? `<div class="k">Créneau réservé par une autre personne.</div>` : `<div>${gestion ? `<b>${echapper(r.Client)}</b><br>${echapper([r.Nom, r.Email].filter(Boolean).join(" · "))}<br>` : r.Client ? echapper(r.Client) + "<br>" : ""}
+          ${echapper(r.Public)} · ${euros(r.Taux || 0)} HT/h<br>Coût : <b>${euros(r.Cout || 0)} HT</b>${r.Devis ? `<br><span class="badge">Facturé</span>` : ""}</div>`;
+      return `<button class="x" title="Fermer">×</button><h3>${echapper(machine(r.Machine)?.Nom || "Machine")}</h3>
+      <div>${enDate(r.Debut).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}<br><b>${horaire(r)}</b> · ${duree(r.Duree_h)}</div>${details}
+      ${gestion ? ligne("Type", `<select data-champ="Type">${[RESERVATION, INDISPONIBLE].map((t) => `<option${t === INDISPONIBLE === indispo ? " selected" : ""}>${t}</option>`).join("")}</select>`) + saisie("Labo / startup", "Client", "clients") + saisie("E-mail", "Email", "emails") + saisie("Nom", "Nom") : ""}
+      ${modif || mien ? ligne("Note", `<textarea data-champ="Note" rows="2"${modif ? "" : " disabled"}>${echapper(r.Note)}</textarea>`) : ""}
+      ${modif ? `<div class="actions"><button class="btn rg">Supprimer</button><button class="btn ok">✓ Valider</button></div>` : ""}`;
+    }
+    function valider() {
+      const r = affiche, champs = {};
+      for (const nom of CHAMPS) {
+        const valeur = champ(nom)?.value.trim();
+        if (valeur !== void 0 && valeur !== String(r[nom] || "").trim()) champs[nom] = valeur;
+      }
+      if (!Object.keys(champs).length) {
+        fermer();
+        return;
+      }
+      agir2(async () => {
+        await mettreAJour("Reservations", r.id, champs);
+        modifie = false;
+        fermer();
+      });
+    }
+    panneau.addEventListener("input", () => {
+      modifie = true;
+    });
+    panneau.addEventListener("change", (e) => {
+      var _a;
+      const email = e.target.value.trim(), siens = etat2.reservations.filter((r) => r.Email === email);
+      if (e.target.dataset.champ !== "Email" || !email) return;
+      if (!champ("Nom").value.trim() || champ("Nom").value === affiche.Nom) champ("Nom").value = nomPour(email, etat2.reservations);
+      (_a = champ("Client")).value || (_a.value = dernierClient(siens));
+    });
+    panneau.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.tagName === "INPUT") {
+        e.preventDefault();
+        valider();
+      }
+    });
+    panneau.addEventListener("click", (e) => {
+      const c = e.target.classList, { id } = affiche || {};
+      if (c.contains("x")) {
+        modifie = false;
+        fermer();
+      }
+      if (c.contains("ok")) valider();
+      if (c.contains("rg")) agir2(async () => {
+        const remettre = await supprimer("Reservations", id);
+        modifie = false;
+        fermer();
+        proposerAnnulation("Réservation supprimée", () => agir2(remettre));
+      });
+    });
+    return {
+      get occupe() {
+        return modifie;
+      },
+      /** Affiche ce créneau, ou ferme le panneau s'il n'y en a pas. */
+      afficher(r) {
+        if (r && r.id === affiche?.id && modifie) return;
+        modifie = false;
+        affiche = r || null;
+        panneau.hidden = !r;
+        const options = (l) => [...new Set(l.filter(Boolean))].sort((a, b) => a.localeCompare(b)).map((v) => `<option value="${echapper(v)}">`).join("");
+        if (r && etat2.droits.gestion) {
+          redessiner($("clients"), options([...etat2.clients, ...etat2.reservations.map((x2) => x2.Client)]));
+          redessiner($("emails"), options(etat2.reservations.map((x2) => x2.Email)));
+        }
+        panneau.innerHTML = r ? html(r) : "";
+      }
+    };
+  }
+
+  // src/widgets/reservations/calendrier.js
+  var JOURS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+  var H0 = 7;
+  var H1 = 21;
+  var PAS = 1800;
+  var PX = 22;
+  var PX_HEURE = 2 * PX;
+  var HAUTEUR = (H1 - H0) * PX_HEURE;
+  var maintenant = () => Date.now() / 1e3;
+  var enPixels = (s2) => {
+    const d = enDate(s2);
+    return (d.getHours() + d.getMinutes() / 60 - H0) * PX_HEURE;
+  };
+  var texteRecherche = (r, machine) => [r.Client, r.Nom, r.Email, r.Note, machine?.Nom].join(" ");
+  function creerCalendrier({ etat: etat2, agir: agir2 }) {
+    let cochees = preferences.lire("mr_machs", []), weekend = preferences.lire("mr_we", false), debut = lundi(/* @__PURE__ */ new Date()), recherche = "", choisi = null, glisse = null;
+    const actives = () => etat2.machines.filter((m) => m.Active !== false);
+    const machine = (id) => etat2.machines.find((m) => m.id === id);
+    const reservation = (id) => etat2.reservations.find((r) => r.id === id);
+    const peutModifier = (r) => modifiable(r, etat2.droits.gestion, maintenant());
+    const panneau = creerPanneau({ etat: etat2, agir: agir2, machine, peutModifier, fermer: () => {
+      choisi = null;
+      afficher3();
+    } });
+    function creneauHtml(r, d0, d1) {
+      const haut = r.Debut < d0 ? 0 : Math.max(0, enPixels(r.Debut)), bas = r.Fin >= d1 ? HAUTEUR : Math.min(HAUTEUR, enPixels(r.Fin));
+      if (bas <= 0 || haut >= HAUTEUR) return "";
+      const indispo = r.Type === INDISPONIBLE, mien = visible(r, etat2.droits.gestion), modif = peutModifier(r);
+      const texte = indispo ? "Indisponible" + (r.Note ? " · " + r.Note : "") : !mien ? "Réservé" : etat2.droits.gestion ? r.Client || r.Nom || r.Email : "Ma réservation";
+      const classes = ["ev", indispo ? "indispo" : mien ? "" : "autre", modif ? "mod" : "", correspond(texteRecherche(r, machine(r.Machine)), recherche) ? "" : "pale", r.id === choisi ? "sel" : ""];
+      return `<div class="${classes.filter(Boolean).join(" ")}" data-id="${r.id}" style="top:${haut}px;height:${Math.max(14, bas - haut - 2)}px;background:${echapper(machine(r.Machine)?.Couleur || COULEUR)}">
+      <b>${horaire(r)}</b><br>${echapper(texte)}${r.Devis && mien ? `<div class="fx">🧾 ${echapper(etat2.devis.get(r.Devis) || "devis")}</div>` : ""}${modif ? `<div class="poig"></div>` : ""}</div>`;
+    }
+    function jourHtml(j, machines) {
+      const date = plusJours(debut, j), d0 = secondes(date), d1 = secondes(plusJours(date, 1)), auj = secondes(new Date((/* @__PURE__ */ new Date()).setHours(0, 0, 0, 0))), n = machines.length;
+      const lignes = Array.from({ length: (H1 - H0) * 2 }, (_, k) => `<div class="ligne${k % 2 ? "" : " h"}" style="top:${k * PX}px"></div>`).join("");
+      const voies = machines.map((m, i) => `<div class="voie" data-m="${m.id}" style="left:${i * 100 / n}%;width:${100 / n}%">${etat2.reservations.filter((r) => r.Machine === m.id && r.Debut < d1 && r.Fin > d0).map((r) => creneauHtml(r, d0, d1)).join("")}</div>`).join("");
+      const y = enPixels(maintenant()), trait = d0 === auj && y >= 0 && y <= HAUTEUR ? `<div class="maint" style="top:${Math.round(y)}px"></div>` : "";
+      const noms = n > 1 ? `<div class="voies">${machines.map((m) => `<span style="border-top:3px solid ${echapper(m.Couleur || COULEUR)}" title="${echapper(m.Nom)}">${echapper(m.Nom)}</span>`).join("")}</div>` : "";
+      return `<div class="jour" data-j="${j}" style="min-width:${n > 1 ? n * 70 : 110}px"><div class="tete${d0 === auj ? " auj" : ""}" style="height:${n > 1 ? 52 : 34}px">${JOURS[j]} ${date.getDate()}/${date.getMonth() + 1}${noms}</div>
+      <div class="col${d0 < auj ? " passe" : ""}" style="height:${HAUTEUR}px">${lignes}${voies}${trait}</div></div>`;
+    }
+    function afficher3() {
+      if (glisse) return;
+      const ids = actives().map((m) => m.id);
+      cochees = cochees.filter((id) => ids.includes(id));
+      if (!cochees.length) cochees = ids.slice(0, 1);
+      const machines = actives().filter((m) => cochees.includes(m.id)), toutes = ids.length > 0 && cochees.length === ids.length, nbJours = weekend ? 7 : 5;
+      const puce = (attribut, on, couleur, titre, nom) => `<button class="chip${on ? " on" : ""}" ${attribut} title="${titre}"${on ? ` style="background:${echapper(couleur)}"` : ""}>${on ? "☑" : "☐"} ${echapper(nom)}</button>`;
+      redessiner($("chipsM"), [
+        ...actives().map((m) => puce(`data-m="${m.id}"`, cochees.includes(m.id), m.Couleur || COULEUR, "Cocher / décocher", m.Nom)),
+        puce("data-tout", toutes, "#475467", "Toutes les machines", "Tout")
+      ].join(" "));
+      const format = (d, plus) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", ...plus });
+      $("sem").textContent = `Semaine du ${format(debut)} au ${format(plusJours(debut, nbJours - 1), { year: "numeric" })}`;
+      const heures = Array.from({ length: H1 - H0 + 1 }, (_, i) => `<div style="top:${i * PX_HEURE}px">${H0 + i}h</div>`).join("");
+      redessiner($("cal"), !machines.length ? `<div class="vide">Aucune machine.</div>` : `<div id="heures" style="height:${HAUTEUR}px;margin-top:${machines.length > 1 ? 52 : 34}px">${heures}</div>` + Array.from({ length: nbJours }, (_, j) => jourHtml(j, machines)).join(""));
+      panneau.afficher(choisi && reservation(choisi));
+    }
+    function cocher(ids) {
+      cochees = ids;
+      preferences.ecrire("mr_machs", cochees);
+      choisi = null;
+      afficher3();
+    }
+    $("chipsM").addEventListener("click", (e) => {
+      const b = e.target.closest("button"), ids = actives().map((m) => m.id), id = Number(b?.dataset.m);
+      if (!b) return;
+      if ("tout" in b.dataset) cocher(cochees.length === ids.length ? ids.slice(0, 1) : ids);
+      else if (!cochees.includes(id)) cocher([...cochees, id]);
+      else if (cochees.length > 1) cocher(cochees.filter((x2) => x2 !== id));
+    });
+    const aller = (date) => {
+      debut = date;
+      afficher3();
+    };
+    $("prec").onclick = () => aller(plusJours(debut, -7));
+    $("suiv").onclick = () => aller(plusJours(debut, 7));
+    $("auj").onclick = () => aller(lundi(/* @__PURE__ */ new Date()));
+    $("we").checked = weekend;
+    $("we").onchange = () => {
+      weekend = $("we").checked;
+      preferences.ecrire("mr_we", weekend);
+      afficher3();
+    };
+    champRecherche($("rqC"), (v) => {
+      recherche = v;
+      afficher3();
+    });
+    async function verifier(machineId, d, f, sauf) {
+      if (!etat2.droits.gestion && d < maintenant()) throw new Error("On ne réserve pas dans le passé.");
+      if (chevauche(await lireTable("Reservations"), machineId, d, f, sauf)) throw new Error("Ce créneau est déjà pris.");
+    }
+    function caseSous(x2, y) {
+      const jour2 = document.elementFromPoint(x2, y)?.closest(".jour");
+      if (!jour2) return null;
+      const col = jour2.querySelector(".col"), voies = [...col.querySelectorAll(".voie")];
+      const pas = Math.max(0, Math.min((H1 - H0) * 2 - 1, Math.floor((y - col.getBoundingClientRect().top) / PX)));
+      const voie = voies.find((v) => {
+        const b = v.getBoundingClientRect();
+        return x2 >= b.left && x2 < b.right;
+      }) || voies[0], date = plusJours(debut, Number(jour2.dataset.j));
+      date.setHours(H0, 0, 0, 0);
+      return { instant: secondes(date) + pas * PAS, voie, machine: Number(voie.dataset.m) };
+    }
+    const cal = $("cal");
+    cal.addEventListener("click", (e) => {
+      const ev = e.target.closest(".ev");
+      if (ev) {
+        choisi = Number(ev.dataset.id);
+        afficher3();
+        return;
+      }
+      const c = e.target.closest(".col") && caseSous(e.clientX, e.clientY);
+      if (!c) return;
+      agir2(async () => {
+        await verifier(c.machine, c.instant, c.instant + 3600);
+        const client = etat2.droits.gestion ? "" : dernierClient(etat2.reservations.filter((r) => visible(r, false)));
+        choisi = await ajouter("Reservations", { Machine: c.machine, Debut: c.instant, Fin: c.instant + 3600, ...client ? { Client: client } : {} });
+      });
+    });
+    cal.addEventListener("pointerdown", (e) => {
+      const ev = e.target.closest(".ev"), r = ev && reservation(Number(ev.dataset.id));
+      if (!r || e.button !== 0 || !peutModifier(r)) return;
+      glisse = { r, ev, bas: e.target.classList.contains("poig"), x: e.clientX, y: e.clientY, depart: caseSous(e.clientX, e.clientY), bouge: false, d: r.Debut, f: r.Fin, m: r.Machine };
+    });
+    cal.addEventListener("pointermove", (e) => {
+      const g = glisse;
+      if (!g || !g.bouge && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 4) return;
+      if (!g.bouge) {
+        g.bouge = true;
+        cal.setPointerCapture(e.pointerId);
+      }
+      if (g.bas) {
+        g.f = Math.max(g.r.Debut + PAS, g.r.Fin + Math.round((e.clientY - g.y) / PX) * PAS);
+        g.ev.style.height = Math.max(14, (g.f - g.d) / PAS * PX - 2) + "px";
+      } else {
+        const c = caseSous(e.clientX, e.clientY);
+        if (!c || !g.depart) return;
+        const ecart = c.instant - g.depart.instant;
+        Object.assign(g, { d: g.r.Debut + ecart, f: g.r.Fin + ecart, m: c.machine });
+        if (g.ev.parentNode !== c.voie) c.voie.append(g.ev);
+        g.ev.style.top = enPixels(g.d) + "px";
+        g.ev.style.background = machine(g.m)?.Couleur || COULEUR;
+      }
+      g.ev.querySelector("b").textContent = `${heure(g.d)}–${heure(g.f)}`;
+    });
+    function remettre(g) {
+      glisse = null;
+      if (g.bouge) redessiner(cal, "");
+      afficher3();
+    }
+    cal.addEventListener("pointerup", () => {
+      const g = glisse;
+      if (!g) return;
+      if (!g.bouge) {
+        glisse = null;
+        return;
+      }
+      if (g.d === g.r.Debut && g.f === g.r.Fin && g.m === g.r.Machine) {
+        remettre(g);
+        return;
+      }
+      glisse = null;
+      agir2(async () => {
+        try {
+          await verifier(g.m, g.d, g.f, g.r.id);
+          await mettreAJour("Reservations", g.r.id, { Debut: g.d, Fin: g.f, Machine: g.m });
+          choisi = g.r.id;
+        } catch (erreur) {
+          remettre(g);
+          throw erreur;
+        }
+      });
+    });
+    cal.addEventListener("pointercancel", () => {
+      if (glisse) remettre(glisse);
+    });
+    return {
+      afficher: afficher3,
+      quitter() {
+        choisi = null;
+        panneau.afficher(null);
+      },
+      montrerMachine(id) {
+        cochees = [id];
+        preferences.ecrire("mr_machs", cochees);
+      }
+    };
+  }
+
+  // src/export/pdf-image.js
+  function pdfImage(jpeg, largeur, hauteur) {
+    const L = 595.28, H = 841.89, h = Math.min(H, L * hauteur / largeur), morceaux = [], positions = [], texte = (s2) => new TextEncoder().encode(s2);
+    let taille = 0;
+    const ecrire = (m) => {
+      const o = typeof m === "string" ? texte(m) : m;
+      morceaux.push(o);
+      taille += o.length;
+    };
+    const objet = (n, ...contenu) => {
+      positions[n] = taille;
+      ecrire(`${n} 0 obj
+`);
+      contenu.forEach(ecrire);
+      ecrire("\nendobj\n");
+    };
+    const dessin = `q ${L} 0 0 ${h.toFixed(2)} 0 ${(H - h).toFixed(2)} cm /I Do Q`;
+    ecrire("%PDF-1.4\n");
+    objet(1, "<</Type/Catalog/Pages 2 0 R>>");
+    objet(2, "<</Type/Pages/Kids[3 0 R]/Count 1>>");
+    objet(3, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${L} ${H}]/Resources<</XObject<</I 5 0 R>>>>/Contents 4 0 R>>`);
+    objet(4, `<</Length ${dessin.length}>>stream
+${dessin}
+endstream`);
+    objet(
+      5,
+      `<</Type/XObject/Subtype/Image/Width ${largeur}/Height ${hauteur}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpeg.length}>>stream
+`,
+      jpeg,
+      "\nendstream"
+    );
+    const table = taille;
+    ecrire(`xref
+0 6
+0000000000 65535 f 
+${positions.slice(1).map((p) => String(p).padStart(10, "0") + " 00000 n \n").join("")}`);
+    ecrire(`trailer<</Size 6/Root 1 0 R>>
+startxref
+${table}
+%%EOF`);
+    const pdf = new Uint8Array(taille);
+    let position = 0;
+    for (const m of morceaux) {
+      pdf.set(m, position);
+      position += m.length;
+    }
+    return pdf;
+  }
+
+  // src/widgets/reservations/pdf-devis.js
+  var SECTION = 121;
+  var HTML2CANVAS = ["https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js", "sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H"];
+  var patienter = (ms) => new Promise((r) => setTimeout(r, ms));
+  function lireConstante(code, nom) {
+    const m = code.match(new RegExp(`const ${nom}\\s*=\\s*("(?:[^"\\\\]|\\\\[^])*")`));
+    if (!m) throw new Error("L'aperçu du devis est introuvable.");
+    return JSON.parse(m[1]);
+  }
+  function decoder(v) {
+    if (!Array.isArray(v)) return v;
+    if (v[0] === "L") return v.slice(1).map(decoder);
+    if (v[0] === "O") return Object.fromEntries(Object.entries(v[1]).map(([k, x2]) => [k, decoder(x2)]));
+    return v[0] === "d" || v[0] === "D" ? new Date(v[1] * 1e3) : v;
+  }
+  async function lireDevis(id) {
+    const brut = (await lireTable("Devis")).find((d) => d.id === id);
+    if (!brut) throw new Error("Ce devis n'existe plus.");
+    const devis = Object.fromEntries(Object.entries(brut).map(([k, v]) => [k, decoder(v)]));
+    for (const c of ["Date", "Issued"]) if (typeof devis[c] === "number") devis[c] = new Date(devis[c] * 1e3);
+    return devis;
+  }
+  async function lireApercu() {
+    const section = (await lireTable("_grist_Views_section")).find((x2) => x2.id === SECTION), vue = JSON.parse(JSON.parse(section?.options || "{}").customView || "{}");
+    const code = (typeof vue.widgetOptions === "string" ? JSON.parse(vue.widgetOptions) : vue.widgetOptions)?._js || "";
+    return { html: lireConstante(code, "VISU_HTML"), js: lireConstante(code, "VISU_JS") };
+  }
+  async function pdfDevis(id) {
+    const [devis, apercu] = await Promise.all([lireDevis(id), lireApercu()]), cadre = document.createElement("iframe");
+    cadre.style.cssText = "position:fixed;left:-10000px;top:0;width:1000px;height:1400px;border:0";
+    document.body.append(cadre);
+    try {
+      window.__g_envoi = { ready() {
+      }, onOptions() {
+      }, onRecords() {
+      }, onRecord(f) {
+        setTimeout(() => f(devis), 0);
+      }, setCursorPos: async () => {
+      }, docApi: grist.docApi };
+      const page = cadre.contentDocument, fin = "<\/script>";
+      page.open();
+      page.write(apercu.html.replace(/<script[^>]*grist-plugin-api[^>]*><\/script>/, () => `<script>window.grist=parent.__g_envoi;${fin}`));
+      page.write(`<script>${apercu.js}${fin}`);
+      page.close();
+      for (let i = 0; i < 60 && !page.querySelector(".page"); i++) await patienter(100);
+      const feuille = page.querySelector(".page");
+      if (!feuille) throw new Error("L'aperçu du devis ne s'est pas affiché.");
+      await chargerBibliotheque(...HTML2CANVAS, page);
+      await patienter(500);
+      Object.assign(feuille.style, { transform: "none", position: "static", boxShadow: "none" });
+      page.querySelectorAll(".bar,.refmenu,#toast,.hh").forEach((e) => {
+        e.style.display = "none";
+      });
+      const image = await cadre.contentWindow.html2canvas(feuille, { scale: 2, backgroundColor: "#ffffff" });
+      const octets = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), pdf = pdfImage(octets(image.toDataURL("image/jpeg", 0.9).split(",")[1]), image.width, image.height);
+      let binaire = "";
+      for (let i = 0; i < pdf.length; i += 8192) binaire += String.fromCharCode(...pdf.subarray(i, i + 8192));
+      return { devis, pdf: btoa(binaire) };
+    } finally {
+      cadre.remove();
+      delete window.__g_envoi;
+    }
+  }
+
+  // src/widgets/reservations/envoi.js
+  var EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+  var ESSAIS = 40;
+  var PERIODE = 500;
+  var OBJET = "Devis {numero}";
+  var COURRIEL = "Bonjour,\n\nVeuillez trouver ci-joint le devis n° {numero}{pour}, d'un montant de {ht} HT, soit {ttc} TTC.\n\nPour le valider, merci de nous retourner le devis signé ou le bon de commande correspondant.\n\nCordialement";
+  var remplir = (modele, valeurs) => modele.replace(/\{(\w+)\}/g, (tout, cle) => valeurs[cle] ?? tout);
+  function demanderEmail(numero) {
+    return new Promise((resolve) => {
+      $("dlg").innerHTML = `<form class="bx"><h3>Adresse e-mail du destinataire</h3><p>Le devis ${echapper(numero)} n'a pas d'adresse e-mail. À qui l'envoyer ?</p>
+      <input type="email" required placeholder="prenom.nom@exemple.fr"><p class="k">Utilisée pour cet envoi seulement, elle n'est pas enregistrée.</p>
+      <div class="actions"><button type="button" class="btn cl">Annuler</button><button class="btn">Envoyer</button></div></form>`;
+      $("dlg").hidden = false;
+      const formulaire = $("dlg").firstChild, champ = formulaire.querySelector("input");
+      const finir = (v) => {
+        $("dlg").hidden = true;
+        resolve(v);
+      };
+      formulaire.onsubmit = (e) => {
+        e.preventDefault();
+        const v = champ.value.trim();
+        if (v.match(EMAIL)?.[0] === v) finir(v);
+        else champ.select();
+      };
+      formulaire.querySelector(".cl").onclick = () => finir(null);
+      formulaire.onkeydown = (e) => {
+        if (e.key === "Escape") finir(null);
+      };
+      champ.focus();
+    });
+  }
+  function parFenetre(fenetre, origine, courriel) {
+    return new Promise((resolve) => {
+      let essais = 0;
+      const finir = (r) => {
+        clearInterval(minuterie2);
+        removeEventListener("message", ecouter);
+        resolve(r);
+      };
+      const ecouter = (e) => {
+        if (e.source === fenetre && e.data?.atelier === "envoi-resultat") finir(e.data);
+      };
+      addEventListener("message", ecouter);
+      const minuterie2 = setInterval(() => {
+        if (fenetre.closed) finir({ ok: false, erreur: "fenêtre fermée" });
+        else if (++essais > ESSAIS) finir({ ok: false, erreur: "le service local ne répond pas (lanceur atelier à installer ou à mettre à jour)" });
+        else fenetre.postMessage(courriel, origine);
+      }, PERIODE);
+    });
+  }
+  async function parRelais(adresse, devisId, { to, subject, body, filename, pdf }) {
+    const { baseUrl, token } = await grist.docApi.getAccessToken({ readOnly: true });
+    const reponse = await fetch(adresse, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ grist: { baseUrl, token }, devisId, to, subject, body, filename, pdf })
+    });
+    return reponse.json().catch(() => ({ ok: false, erreur: `réponse illisible du serveur d'envoi (${reponse.status})` }));
+  }
+  function creerEnvoi(etat2) {
+    let enCours2 = false;
+    return async function envoyer(groupe) {
+      const { adresse_relais: relais, adresse_devis: local, objet_devis: objet, courriel_devis: courriel } = etat2.reglages, id = groupe.dernierDevis;
+      if (enCours2 || !id) return;
+      if (!relais && !local) {
+        message("Envoi impossible : l'adresse du service d'envoi manque dans la table Reglages.");
+        return;
+      }
+      const service = relais ? null : new URL("/envoyer", local);
+      const fenetre = service && window.open(service, "envoi_devis", "width=520,height=380");
+      if (service && !fenetre) {
+        message("Autorise les fenêtres surgissantes pour Grist, puis recommence.");
+        return;
+      }
+      enCours2 = true;
+      try {
+        message(`Préparation du devis ${etat2.devis.get(id) || ""}…`);
+        const { devis, pdf } = await pdfDevis(id), client = devis.Client || {}, numero = devis.Number || "", nom = String(client.Name || groupe.titre || "").trim();
+        const destinataire = [client.Email, client.Contact, client.Adresse, groupe.email].filter(Boolean).join(" ").match(EMAIL)?.[0] || await demanderEmail(numero);
+        if (!destinataire) {
+          fenetre?.close();
+          message("Envoi annulé.");
+          return;
+        }
+        const valeurs = { numero, pour: nom ? ` établi pour ${nom}` : "", ht: euros(devis.Subtotal || 0), ttc: euros(devis.Total || 0) };
+        const envoi = { atelier: "envoyer", to: destinataire, subject: remplir(objet || OBJET, valeurs), body: remplir(courriel || COURRIEL, valeurs), filename: `Devis ${numero}.pdf`, pdf };
+        const resultat = relais ? await parRelais(relais, id, envoi) : await parFenetre(fenetre, service.origin, envoi);
+        if (!resultat.ok) throw new Error(resultat.erreur || "erreur inconnue");
+        message(`✉ Devis ${numero} envoyé à ${destinataire}.`);
+      } catch (e) {
+        fenetre?.close();
+        signaler(new Error("Envoi impossible : " + e.message));
+      } finally {
+        enCours2 = false;
+      }
+    };
+  }
+
+  // src/widgets/reservations/fablab.js
+  var TABLE = "Acces_fablab_CP";
+  var LARGEUR = 140;
+  var MINIMUM = 50;
+  var CROIX = 34;
+  function identifiant(nom, pris) {
+    let base = sansAccents(nom).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    base = !base || /^\d/.test(base) ? "Equipe_" + base : base[0].toUpperCase() + base.slice(1);
+    const connus = new Set(pris.map((p) => p.toLowerCase()));
+    let id = base;
+    for (let n = 2; connus.has(id.toLowerCase()); n++) id = `${base}_${n}`;
+    return id;
+  }
+  function creerFablab() {
+    const largeurs = preferences.lire("fb_larg", {}), tableau = $("fbTab");
+    let colonnes = [], lignes = [], saisie = null;
+    function ajuster() {
+      tableau.querySelectorAll("col[data-col]").forEach((c) => {
+        c.style.width = (largeurs[c.dataset.col] || LARGEUR) + "px";
+      });
+      tableau.style.width = colonnes.reduce((t, c) => t + (largeurs[c.id] || LARGEUR), CROIX) + "px";
+    }
+    function caseHtml(l, c) {
+      const ouverte = saisie?.id === l.id && saisie.col === c.id;
+      return `<td data-col="${c.id}"${ouverte ? ` class="edit"` : ""}>${ouverte ? `<textarea data-saisie="${l.id}.${c.id}">${echapper(l[c.id])}</textarea>` : echapper(l[c.id])}</td>`;
+    }
+    function afficher3() {
+      redessiner(tableau, `<colgroup>${colonnes.map((c) => `<col data-col="${c.id}">`).join("")}<col style="width:${CROIX}px"></colgroup><thead><tr>${colonnes.map((c) => `<th title="${echapper(c.titre)}">${echapper(c.titre)}<span class="poig" data-col="${c.id}" title="Glisser pour régler la largeur · double-clic : ajuster au contenu"></span></th>`).join("")}<th></th></tr></thead>
+      <tbody>${lignes.map((l) => `<tr data-id="${l.id}">${colonnes.map((c) => caseHtml(l, c)).join("")}<td class="x" title="Supprimer la ligne">✕</td></tr>`).join("")}</tbody>`);
+      ajuster();
+    }
+    async function lire2() {
+      const [c, l] = await Promise.all([lireColonnes(TABLE), lireTable(TABLE)]);
+      return () => {
+        colonnes = c;
+        lignes = l;
+        afficher3();
+      };
+    }
+    const recharger2 = async () => (await lire2())();
+    async function agir2(action) {
+      try {
+        await action();
+        await recharger2();
+      } catch (e) {
+        signaler(e);
+      }
+    }
+    function ouvrir2(id, col) {
+      saisie = { id, col };
+      afficher3();
+      tableau.querySelector("textarea").focus();
+    }
+    const afficherApresClic = apresClic(() => afficher3());
+    async function fermer(enregistrer) {
+      if (!saisie) return;
+      const { id, col } = saisie, zone = tableau.querySelector("textarea"), texte = zone.value, ligne = lignes.find((l) => l.id === id);
+      const avant = ligne?.[col] || "";
+      saisie = null;
+      if (!enregistrer || !ligne || texte === avant) {
+        afficherApresClic();
+        return;
+      }
+      ligne[col] = texte;
+      afficherApresClic();
+      try {
+        await mettreAJour(TABLE, id, { [col]: texte });
+      } catch (e) {
+        ligne[col] = avant;
+        signaler(e);
+        if (saisie) {
+          afficher3();
+          return;
+        }
+        ouvrir2(id, col);
+        tableau.querySelector("textarea").value = texte;
+      }
+    }
+    tableau.addEventListener("click", async (e) => {
+      const td = e.target.closest("td"), id = Number(td?.parentNode.dataset.id);
+      if (!td || td.classList.contains("edit")) return;
+      if (td.classList.contains("x")) agir2(async () => {
+        const remettre = await supprimer(TABLE, id);
+        proposerAnnulation("Ligne supprimée", () => agir2(remettre));
+      });
+      else if (!saisie) ouvrir2(id, td.dataset.col);
+    });
+    tableau.addEventListener("focusout", (e) => {
+      if (e.target.tagName === "TEXTAREA" && !enDessin()) fermer(true);
+    });
+    tableau.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        fermer(false);
+      }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        fermer(true);
+      }
+    });
+    tableau.addEventListener("pointerdown", (e) => {
+      const { col } = e.target.dataset, depart = e.clientX, avant = largeurs[col] || LARGEUR, poignee = e.target;
+      if (!poignee.classList.contains("poig") || e.button !== 0) return;
+      e.preventDefault();
+      poignee.setPointerCapture(e.pointerId);
+      poignee.onpointermove = (ev) => {
+        if (Math.abs(ev.clientX - depart) > 1) {
+          largeurs[col] = Math.max(MINIMUM, avant + ev.clientX - depart);
+          ajuster();
+        }
+      };
+      poignee.onlostpointercapture = () => {
+        poignee.onpointermove = null;
+        preferences.ecrire("fb_larg", largeurs);
+      };
+    });
+    tableau.addEventListener("dblclick", (e) => {
+      const { col } = e.target.dataset, colonne = colonnes.find((c) => c.id === col);
+      if (!e.target.classList.contains("poig") || !colonne) return;
+      const stylo = document.createElement("canvas").getContext("2d"), police = getComputedStyle(tableau).fontFamily;
+      const mesurer = (texte, style) => {
+        stylo.font = `${style} ${police}`;
+        return Math.max(...String(texte || "").split("\n").map((l) => stylo.measureText(l).width));
+      };
+      const largeur = Math.max(mesurer(colonne.titre, "600 12px"), ...lignes.map((l) => mesurer(l[col], "13.5px")));
+      largeurs[col] = Math.max(MINIMUM, Math.min(600, Math.ceil(largeur) + 26));
+      preferences.ecrire("fb_larg", largeurs);
+      ajuster();
+    });
+    const montrerChamp = (oui) => {
+      $("fbZone").hidden = !oui;
+      $("fbCol").hidden = oui;
+      $("fbNom").value = "";
+      if (oui) $("fbNom").focus();
+    };
+    $("fbCol").onclick = () => montrerChamp(true);
+    $("fbAnnuler").onclick = () => montrerChamp(false);
+    $("fbZone").onkeydown = (e) => {
+      if (e.key === "Escape") montrerChamp(false);
+    };
+    $("fbZone").onsubmit = (e) => {
+      e.preventDefault();
+      const nom = $("fbNom").value.trim();
+      if (nom) agir2(async () => {
+        await ajouterColonne(TABLE, identifiant(nom, colonnes.map((c) => c.id)), nom);
+        montrerChamp(false);
+        message(`Équipe « ${nom} » ajoutée`);
+      });
+    };
+    $("fbAjouter").onclick = () => agir2(() => ajouter(TABLE, {}));
+    return { afficher: afficher3, lire: lire2 };
+  }
+
+  // src/widgets/reservations/temps.js
+  var ENVELOPPE = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>`;
+  var s = (n) => n > 1 ? "s" : "";
+  var x = (n) => n > 1 ? "x" : "";
+  function creerTemps({ etat: etat2, agir: agir2, envoyer }) {
+    let annee = preferences.lire("mr_an", "tout"), tri = preferences.lire("mr_tri", "nom"), masquer = preferences.lire("mr_masq", false), recherche = "", groupes = [], occupe = false;
+    const replies = /* @__PURE__ */ new Set(), coches = /* @__PURE__ */ new Set();
+    const nomMachine = (id) => etat2.machines.find((m) => m.id === id)?.Nom || "Machine";
+    const total = (l, col) => col === "Cout" ? euros(somme(l, col)) : duree(somme(l, col));
+    const statut = (r) => r.Devis ? `<span class="badge">🧾 ${echapper(etat2.devis.get(r.Devis) || "Dans un devis")}</span>` : r.Fin <= Date.now() / 1e3 ? `<span class="badge o">À facturer</span>` : `<span class="badge g">À venir</span>`;
+    const cellules = (r) => `<td>${jour(r.Debut)}</td><td>${echapper(nomMachine(r.Machine))}</td><td>${horaire(r)}</td>`;
+    const chiffre = (valeur, texte) => `<div class="kpi"><div class="v">${valeur}</div><div class="t">${texte}</div></div>`;
+    const VIDE = `<div class="vide">Aucun créneau.</div>`;
+    function monTempsHtml(liste) {
+      const instant = Date.now() / 1e3, passes = liste.filter((r) => r.Fin <= instant), avenir = liste.filter((r) => r.Fin > instant);
+      return `<div class="kpis">${chiffre(total(passes, "Duree_h"), "temps déjà passé")}${chiffre(total(passes, "Cout"), "coût HT correspondant")}${chiffre(total(avenir, "Duree_h"), `réservé à venir (${avenir.length} créneau${x(avenir.length)})`)}</div>${!liste.length ? VIDE : `<table class="t"><tr><th>Date</th><th>Machine</th><th>Horaire</th><th class="n">Durée</th><th class="n">Taux</th><th class="n">Coût HT</th><th>Statut</th></tr>${liste.map((r) => `<tr>${cellules(r)}<td class="n">${duree(r.Duree_h)}</td><td class="n">${euros(r.Taux || 0)}/h</td><td class="n">${euros(r.Cout || 0)}</td><td>${statut(r)}</td></tr>`).join("")}
+        <tr class="tot"><td colspan="3">Total déjà passé</td><td class="n">${total(passes, "Duree_h")}</td><td></td><td class="n">${total(passes, "Cout")}</td><td></td></tr></table>`}`;
+    }
+    function groupeHtml(g, i) {
+      const montres = masquer ? g.creneaux.filter((r) => !r.Devis) : g.creneaux, choisis = g.creneaux.filter((r) => coches.has(r.id)), replie = replies.has(g.cle), n = choisis.length;
+      if (!montres.length) return "";
+      const montant = (titre, l) => `<span>${titre}<br><b>${total(l, "Cout")}</b> · ${total(l, "Duree_h")}</span>`;
+      return `<div class="grp" data-i="${i}"><div class="gh"><button class="chip plier">${replie ? "▸" : "▾"}</button><div class="qui"><b>${echapper(g.titre)}</b><br>
+        <span class="k">${echapper([g.publics, g.client && g.noms].filter(Boolean).join(" · "))}</span></div>
+        <div class="gk">${montant("À facturer", g.aFacturer)}${montant("Dans un devis", g.factures)}</div>
+        <button class="btn creer"${n ? ` title="${n} créneau${x(n)} coché${s(n)} · ${total(choisis, "Cout")} HT"` : ` disabled title="Coche les créneaux à mettre dans le devis"`}>🧾 Créer un devis</button>
+        <button class="btn cl envoyer"${g.dernierDevis ? ` title="Envoyer le devis ${echapper(etat2.devis.get(g.dernierDevis))} par e-mail (PDF joint)"` : ` disabled title="Aucun devis pour ce labo / cette startup"`}>${ENVELOPPE}</button></div>
+      ${replie ? "" : `<table class="t"><tr><th></th><th>Date</th><th>Machine</th><th>Horaire</th><th>Personne</th><th class="n">Durée</th><th class="n">Coût HT</th><th>Statut</th></tr>${montres.map((r) => `<tr class="${coches.has(r.id) ? "coche" : ""}"><td>${r.Devis ? "" : `<input type="checkbox" data-id="${r.id}"${coches.has(r.id) ? " checked" : ""}>`}</td>${cellules(r)}
+          <td>${echapper(r.Nom || r.Email)}</td><td class="n">${duree(r.Duree_h)}</td><td class="n">${euros(r.Cout || 0)}</td><td>${statut(r)}</td></tr>`).join("")}</table>`}</div>`;
+    }
+    function parClientHtml(liste) {
+      const instant = Date.now() / 1e3, aFacturer = liste.filter((r) => !r.Devis && r.Fin <= instant), factures = liste.filter((r) => r.Devis);
+      for (const id of coches) if (!liste.some((r) => r.id === id && !r.Devis)) coches.delete(id);
+      groupes = parClient(liste, instant).sort((a, b) => tri === "montant" && somme(b.aFacturer, "Cout") - somme(a.aFacturer, "Cout") || parTitre(a, b));
+      return `<div class="kpis">${chiffre(total(aFacturer, "Cout"), `à facturer HT (${total(aFacturer, "Duree_h")}, créneaux terminés)`)}${chiffre(total(factures, "Cout"), `dans un devis HT (${total(factures, "Duree_h")})`)}</div>${groupes.map(groupeHtml).join("") || VIDE}`;
+    }
+    function afficher3() {
+      const { gestion } = etat2.droits, tous = etat2.reservations.filter((r) => visible(r, gestion) && r.Type === RESERVATION);
+      const anneeDe = (r) => String(enDate(r.Debut).getFullYear()), annees = [...new Set(tous.map(anneeDe))].sort().reverse();
+      if (annee !== "tout" && !annees.includes(annee)) annees.unshift(annee);
+      $("titreT").textContent = gestion ? "Temps et devis par labo / startup" : "Mon temps machine";
+      $("tri").hidden = $("masquer").hidden = !gestion;
+      redessiner($("an"), `<option value="tout">Toutes les années</option>${annees.map((a) => `<option>${a}</option>`).join("")}`);
+      $("an").value = annee;
+      const liste = tous.filter((r) => (annee === "tout" || anneeDe(r) === annee) && correspond(texteRecherche(r, { Nom: nomMachine(r.Machine) }), recherche)).sort((a, b) => b.Debut - a.Debut);
+      redessiner($("temps"), gestion ? parClientHtml(liste) : monTempsHtml(liste));
+    }
+    async function creerDevis(g) {
+      const creneaux = g.creneaux.filter((r) => coches.has(r.id)), noms = [...new Set(creneaux.map((r) => r.Nom).filter(Boolean))].join(", ");
+      if (!creneaux.length) return;
+      const labo = laboDuDevis(etat2.labos, g.client, g.email || creneaux.find((r) => r.Email)?.Email || ""), lignes = lignesDevis(creneaux, nomMachine, g.client || noms);
+      const publics = new Set(creneaux.map((r) => publicDevis(r.Public))), ids = creneaux.map((r) => r.id), colonnes = Object.keys(lignes[0]);
+      const devis = await ajouter("Devis", { Date: aujourdhui(), Laboratoire: labo?.id || 0, Public: publicDevis(creneaux[0].Public) });
+      try {
+        await modifier([
+          ["BulkAddRecord", "Devis_lignes_libres", lignes.map(() => null), { Devis: lignes.map(() => devis), ...Object.fromEntries(colonnes.map((c) => [c, lignes.map((l) => l[c])])) }],
+          ["BulkUpdateRecord", "Reservations", ids, { Devis: ids.map(() => devis) }]
+        ]);
+      } catch (e) {
+        await modifier([["RemoveRecord", "Devis", devis]]);
+        throw new Error("Devis non créé : ses lignes n'ont pas pu être enregistrées. " + e.message);
+      }
+      ids.forEach((id) => coches.delete(id));
+      message(`Devis créé (${total(creneaux, "Duree_h")} · ${total(creneaux, "Cout")} HT)${labo ? ` pour ${labo.Nom}` : " — laboratoire à choisir"} : retrouve-le dans 🧾 Devis et tarifs.${publics.size > 1 ? " Attention : ces créneaux ont des tarifs différents, le devis applique un seul tarif. Vérifie son montant." : ""}`, publics.size > 1 ? 12e3 : 4500);
+    }
+    $("temps").addEventListener("click", async (e) => {
+      const g = groupes[e.target.closest(".grp")?.dataset.i], b = e.target.closest("button")?.classList;
+      if (!g || !b) return;
+      if (b.contains("plier")) {
+        if (!replies.delete(g.cle)) replies.add(g.cle);
+        afficher3();
+      }
+      if (b.contains("envoyer")) envoyer(g);
+      if (b.contains("creer") && !occupe) {
+        occupe = true;
+        try {
+          await agir2(() => creerDevis(g));
+        } finally {
+          occupe = false;
+        }
+      }
+    });
+    $("temps").addEventListener("change", (e) => {
+      const id = Number(e.target.dataset.id);
+      if (id) {
+        if (e.target.checked) coches.add(id);
+        else coches.delete(id);
+        afficher3();
+      }
+    });
+    $("tri").value = tri;
+    $("masq").checked = masquer;
+    $("tri").onchange = () => {
+      tri = $("tri").value;
+      preferences.ecrire("mr_tri", tri);
+      afficher3();
+    };
+    $("masq").onchange = () => {
+      masquer = $("masq").checked;
+      preferences.ecrire("mr_masq", masquer);
+      afficher3();
+    };
+    $("an").onchange = () => {
+      annee = $("an").value;
+      preferences.ecrire("mr_an", annee);
+      afficher3();
+    };
+    return { afficher: afficher3, chercher(v) {
+      recherche = v;
+      afficher3();
+    } };
+  }
+
+  // src/widgets/reservations/main.js
+  var PERIODE2 = 3e4;
+  var etat = { droits: null, reglages: {}, machines: [], reservations: [], devis: /* @__PURE__ */ new Map(), labos: [], clients: [] };
+  var onglet = preferences.lire("mr_onglet", "machines");
+  async function lireDroits() {
+    const [admin, gestionnaires, fablab2] = await Promise.all([peutLire("Parametres"), lireSiPermis("Acces_reservations"), peutLire("Acces_fablab_CP")]);
+    return { admin, gestion: admin || gestionnaires.length > 0, fablab: fablab2 };
+  }
+  async function lire() {
+    etat.droits || (etat.droits = await lireDroits());
+    const { admin, gestion } = etat.droits;
+    const [machines, reservations, devis, labos, equipes, reglages, afficherFablab] = await Promise.all([
+      lireTable("Machines"),
+      lireTable("Reservations"),
+      lireSiPermis("Devis"),
+      gestion ? lireSiPermis("Laboratoires") : [],
+      gestion ? lireSiPermis("Equipes") : [],
+      lireReglages(),
+      onglet === "fablab" && etat.droits.fablab ? fablab.lire() : null,
+      ecranMachines.preparer()
+    ]);
+    Object.assign(etat, {
+      labos,
+      reglages,
+      clients: nomsClients(labos, equipes),
+      devis: new Map(devis.map((d) => [d.id, d.Number])),
+      machines: admin ? machines : machines.filter((m) => m.Active !== false),
+      reservations: reservations.map(nettoyer).filter((r) => r.Debut && r.Fin && r.Machine)
+    });
+    afficherFablab?.();
+  }
+  var recharger = regrouper(async () => {
+    try {
+      await lire();
+      afficher2();
+    } catch (e) {
+      signaler(e);
+    }
+  });
+  async function agir(action) {
+    try {
+      await action();
+    } catch (e) {
+      signaler(e);
+    }
+    await recharger();
+  }
+  var ecranMachines = creerMachines({ etat, agir, reserver: (id) => {
+    calendrier.montrerMachine(id);
+    ouvrir("calendrier");
+  } });
+  var calendrier = creerCalendrier({ etat, agir });
+  var temps = creerTemps({ etat, agir, envoyer: creerEnvoi(etat) });
+  var fablab = creerFablab();
+  var ecrans = { machines: ecranMachines, calendrier, temps, fablab };
+  var afficher2 = apresClic(() => {
+    if (!etat.droits) return;
+    const titres = { machines: "🛠️ Machines", calendrier: "⏰ Réservations", temps: etat.droits.gestion ? "⏱ Temps et devis" : "⏱ Mon temps", ...etat.droits.fablab ? { fablab: "🔑 Accès fablab CP" } : {} };
+    if (!titres[onglet]) onglet = "machines";
+    $("onglets").innerHTML = Object.entries(titres).map(([k, t]) => `<button class="og${k === onglet ? " on" : ""}" data-o="${k}">${t}</button>`).join("");
+    for (const k in ecrans) $("v-" + k).hidden = k !== onglet;
+    ecrans[onglet].afficher();
+  });
+  function ouvrir(nouveau) {
+    calendrier.quitter();
+    onglet = nouveau;
+    preferences.ecrire("mr_onglet", onglet);
+    afficher2();
+    if (onglet === "fablab") recharger();
+  }
+  $("onglets").onclick = (e) => {
+    const o = e.target.closest("[data-o]")?.dataset.o;
+    if (o) ouvrir(o);
+  };
+  champRecherche($("rqT"), temps.chercher);
+  setInterval(() => {
+    if (!document.hidden) recharger();
+  }, PERIODE2);
+  grist.ready({ requiredAccess: "full" });
+  grist.onRecords(recharger);
+  recharger();
+})();
+</script>
+</body></html>
