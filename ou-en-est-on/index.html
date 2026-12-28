@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Où en est-on ?</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#262633}
+html,body{height:100%;overflow:hidden}body{padding:8px 10px;display:flex;flex-direction:column;--z:1}
+#k{flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));grid-auto-rows:1fr;gap:8px}
+.t{border:1px solid #e4e7ec;border-radius:10px;padding:calc(7px*var(--z)) 11px;display:flex;flex-direction:column;justify-content:center;gap:calc(2px*var(--z));min-width:0;min-height:0;overflow:hidden}
+.l{font-size:calc(12px*var(--z));color:#475467;font-weight:600}
+.n{font-size:calc(22px*var(--z));font-weight:800;line-height:1.1;white-space:nowrap}
+.n small{font-size:calc(14px*var(--z));font-weight:700;margin-left:3px}
+.s{font-size:calc(11.5px*var(--z));color:#667085}
+.b{background:#F5F8FF;border-color:#D1E0FF}.b .n{color:#1849A9}
+.r{background:#FEF3F2;border-color:#FECDCA}.r .n{color:#B42318}
+.o{background:#FFFAEB;border-color:#FEDF89}.o .n{color:#B54708}
+.g{background:#ECFDF3;border-color:#ABEFC6}.g .n{color:#067647}
+.v{background:#F9FAFB}
+.n.dt{font-size:17px;padding-top:3px}
+.s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style></head><body><div id="k">Chargement…</div><script>
+(() => {
+  // src/commun/texte.js
+  var ENTITES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var echapper = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITES[c]);
+  var nombre = (v, decimales = 1) => v == null || v === "" || Number.isNaN(Number(v)) ? "–" : Number(v).toLocaleString("fr-FR", { maximumFractionDigits: decimales });
+
+  // src/commun/dates.js
+  var FORMATS = {
+    court: { day: "2-digit", month: "2-digit", year: "2-digit" },
+    normal: { day: "2-digit", month: "2-digit", year: "numeric" },
+    long: { day: "numeric", month: "long", year: "numeric" }
+  };
+  function enSecondes(v) {
+    const s = v && typeof v.getTime === "function" ? v.getTime() / 1e3 : v;
+    return typeof s === "number" && Number.isFinite(s) ? s : null;
+  }
+  function formaterDate(v, format = "normal") {
+    const s = enSecondes(v);
+    return s === null ? "" : new Date(s * 1e3).toLocaleDateString("fr-FR", { timeZone: "UTC", ...FORMATS[format] });
+  }
+
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne = { id };
+      for (const k of cles) ligne[k] = table[k][i];
+      return ligne;
+    });
+  }
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var lireSiPermis = (nom) => lireTable(nom).catch((e) => {
+    if (e.refus) return [];
+    throw e;
+  });
+  function regrouper(charger) {
+    let enCours = null, encore = false;
+    return function lancer() {
+      if (enCours) {
+        encore = true;
+        return enCours;
+      }
+      enCours = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours = null;
+        }
+      })();
+      return enCours;
+    };
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte, duree, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree);
+  }
+  var message = (texte, duree = 4500) => afficher(texte, duree);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+  var HORS_FILE = ["Annulé", "CAO", "En attente"];
+  var quantite = (l) => typeof l.Quantite === "number" && l.Quantite > 0 ? l.Quantite : 1;
+  function enAttente(l, instant) {
+    const debut = enSecondes(l.Demande_le), fin = enSecondes(l.Termine_le);
+    if (HORS_FILE.includes(l.Statut) || debut === null || debut > instant) return false;
+    return l.Statut !== "Terminé" || fin !== null && fin > instant;
+  }
+  function fileAttente(planning, instant) {
+    let total = 0, anciennes = 0, doyenne = null;
+    for (const l of planning.filter((x) => enAttente(x, instant))) {
+      total += quantite(l);
+      if ((instant - l.Demande_le) / SEMAINE >= 8) anciennes += quantite(l);
+      if (!doyenne || l.Demande_le < doyenne.Demande_le) doyenne = l;
+    }
+    return { total, anciennes, doyenne, age: doyenne && (instant - doyenne.Demande_le) / SEMAINE };
+  }
+  function evolution(actuel, avant) {
+    const ecart = actuel - avant;
+    return {
+      phrase: ecart > 0 ? `▲ +${ecart} en une semaine` : ecart < 0 ? `▼ ${ecart} en une semaine` : "stable sur une semaine",
+      couleur: actuel === 0 ? "g" : ecart > 0 ? "r" : "o"
+    };
+  }
+
+  // src/commun/cadre.js
+  function hauteurCadre() {
+    try {
+      const cadre = window.frameElement;
+      if (parent === window || !cadre || !parent.innerHeight) return innerHeight;
+      cadre.style.minHeight = "0";
+      cadre.style.height = parent.innerHeight + "px";
+      return parent.innerHeight;
+    } catch {
+      return innerHeight;
+    }
+  }
+  function suivreTaille(ajuster2) {
+    addEventListener("resize", ajuster2);
+    try {
+      if (parent !== window) parent.addEventListener("resize", ajuster2);
+    } catch {
+    }
+    setInterval(ajuster2, 3e3);
+    ajuster2();
+  }
+
+  // src/widgets/ou-en-est-on/main.js
+  var carte = (couleur, titre, valeur, unite, detail) => `<div class="t ${couleur}"><div class="l">${echapper(titre)}<\/div>
+  <div class="n">${echapper(valeur)}${unite ? `<small>${unite}<\/small>` : ""}<\/div><div class="s">${echapper(detail)}<\/div><\/div>`;
+  function delaiMoyen(planning, maintenant) {
+    const delais = planning.filter((l) => l.Statut === "Terminé" && typeof l.Demande_le === "number" && l.Termine_le > l.Demande_le && l.Termine_le >= maintenant - 365 * JOUR).map((l) => (l.Termine_le - l.Demande_le) / SEMAINE);
+    return delais.length ? delais.reduce((s, d) => s + d, 0) / delais.length : null;
+  }
+  var recharger = regrouper(async () => {
+    try {
+      const [planning, [synthese = {}]] = await Promise.all([lireTable("Planning"), lireSiPermis("Tableau_de_bord")]);
+      const maintenant = Date.now() / 1e3, file = fileAttente(planning, maintenant);
+      const { phrase, couleur } = evolution(file.anciennes, fileAttente(planning, maintenant - SEMAINE).anciennes);
+      $("k").innerHTML = carte("v", "Pièces en attente aujourd'hui", file.total, "", "demandées, pas encore terminées") + carte(couleur, "dont depuis plus de 8 semaines", file.anciennes, "", phrase) + carte(file.age >= 8 ? "r" : "v", "Ancienneté maximale", nombre(file.age), "sem.", file.doyenne ? "la plus ancienne : " + (file.doyenne.Designation || "sans désignation") : "") + carte("v", "Délai moyen de traitement", nombre(delaiMoyen(planning, maintenant)), "semaines", "sur les 12 derniers mois") + carte("b", "Délai", nombre(synthese.Semaines_de_stock), "semaines", `(${formaterDate(synthese.Sortie_nouvelle_demande, "long") || "–"})`) + carte("v", "Rythme de sortie", nombre(synthese.Sorties_par_semaine), "pièces / sem.", "moyenne des 12 dernières semaines");
+      ajuster();
+    } catch (e) {
+      $("k").textContent = "Indicateurs indisponibles.";
+      signaler(e);
+    }
+  });
+  function ajuster() {
+    const cartes = [...$("k").children], style = document.body.style;
+    document.documentElement.style.height = style.height = hauteurCadre() + "px";
+    if (!cartes.length) return;
+    style.setProperty("--z", "1");
+    const besoin = Math.max(...cartes.map((c) => [...c.children].reduce((s, x) => s + x.offsetHeight, 0) + 16));
+    const place = Math.min(...cartes.map((c) => c.clientHeight));
+    style.setProperty("--z", Math.max(0.75, Math.min(1.3, place / besoin * 0.95)).toFixed(3));
+  }
+  grist.ready({ requiredAccess: "full" });
+  grist.onRecords(recharger);
+  recharger();
+  setInterval(recharger, 6e4);
+  suivreTaille(ajuster);
+})();
+</script>
+</body></html>

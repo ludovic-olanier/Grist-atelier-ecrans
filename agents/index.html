@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Gestion des agents</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:0;padding:14px;color:#1d2433;background:#fff;font-size:14px}
+h2{font-size:16px;margin:0 0 10px;color:#0d2b5c}h3{font-size:14px;margin:16px 0 6px}
+input,select{font-size:14px;padding:7px 9px;border:1px solid #9aa4b8;border-radius:6px;margin:3px 6px 3px 0}
+input#nom{width:140px}input#email{width:230px}
+button{font-size:14px;padding:8px 14px;border:0;border-radius:6px;cursor:pointer;color:#fff}
+#go{background:#079455}#rm{background:#d92d20}button:disabled{opacity:.5}
+table{border-collapse:collapse;margin-top:6px;font-size:13px}td,th{border-bottom:1px solid #e4e7ec;padding:4px 10px;text-align:left}
+.ok{color:#067647;font-weight:600}.err{color:#b42318;font-weight:600}.warn{color:#b54708;font-weight:600}.del{color:#6b7385;font-style:italic}
+#msg{margin-top:12px;min-height:18px}
+</style></head><body>
+<h2>Gestion des agents</h2>
+<h3>Créer un agent</h3>
+<input id="nom" placeholder="Prénom (ex. Camille)"><input id="email" placeholder="e-mail du compte Grist"><button id="go">Créer</button>
+<h3>Supprimer un agent</h3>
+<select id="del"></select><button id="rm">Supprimer</button>
+<div id="msg"></div>
+<h3>Agents actuels</h3>
+<table><thead><tr><th>Nom</th><th>E-mail</th></tr></thead><tbody id="liste"></tbody></table>
+<script>
+(() => {
+  // src/commun/texte.js
+  var ENTITES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var echapper = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITES[c]);
+
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne = { id };
+      for (const k of cles) ligne[k] = table[k][i];
+      return ligne;
+    });
+  }
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  async function modifier(actions) {
+    try {
+      return (await grist.docApi.applyUserActions(actions))?.retValues ?? [];
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var ajouter = async (table, champs) => (await modifier([["AddRecord", table, null, champs]]))[0];
+  var mettreAJour = (table, id, champs) => modifier([["UpdateRecord", table, id, champs]]);
+  var colonnesConnues = /* @__PURE__ */ new Map();
+  async function colonnesDonnees(table) {
+    if (!colonnesConnues.has(table)) {
+      const [tables, colonnes] = await Promise.all([lireTable("_grist_Tables"), lireTable("_grist_Tables_column")]);
+      const parent2 = tables.find((t) => t.tableId === table)?.id;
+      colonnesConnues.set(table, colonnes.filter((c) => c.parentId === parent2 && !c.isFormula && !c.colId.startsWith("gristHelper_")).map((c) => c.colId));
+    }
+    return colonnesConnues.get(table);
+  }
+  var champsRestaurables = (ligne, colonnes) => Object.fromEntries(colonnes.filter((c) => c in ligne).map((c) => [c, ligne[c]]));
+  async function supprimer(table, id) {
+    const ligne = (await lireTable(table)).find((l) => l.id === id);
+    if (!ligne) throw new ErreurGrist("Cette ligne n'existe plus.");
+    const champs = champsRestaurables(ligne, await colonnesDonnees(table));
+    await modifier([["RemoveRecord", table, id]]);
+    return () => modifier([["AddRecord", table, id, champs]]);
+  }
+  function regrouper(charger) {
+    let enCours = null, encore = false;
+    return function lancer() {
+      if (enCours) {
+        encore = true;
+        return enCours;
+      }
+      enCours = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours = null;
+        }
+      })();
+      return enCours;
+    };
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var STYLE_BOUTON = "background:#fff;color:#1d2433;border:0;border-radius:5px;padding:4px 10px;cursor:pointer;font-weight:600;font-size:13px";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte, duree, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree);
+  }
+  var message = (texte, duree = 4500) => afficher(texte, duree);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+  function proposerAnnulation(texte, annuler, duree = 12e3) {
+    const b = document.createElement("button");
+    b.textContent = "↶ Annuler";
+    b.style.cssText = STYLE_BOUTON;
+    b.onclick = async () => {
+      bandeau.remove();
+      try {
+        await annuler();
+      } catch (e) {
+        signaler(e);
+      }
+    };
+    afficher(texte, duree, b);
+  }
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+
+  // src/widgets/agents/main.js
+  var EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  var agents = [];
+  var dire = (texte, classe = "") => {
+    $("msg").textContent = texte;
+    $("msg").className = classe;
+  };
+  var minuscules = (v) => String(v || "").trim().toLowerCase();
+  var etatHtml = (a) => a.Supprime ? `<span class="del">supprimé<\/span>` : a.Email ? echapper(a.Email) : `<span class="warn">pas d'e-mail<\/span>`;
+  var recharger = regrouper(async () => {
+    try {
+      agents = await lireTable("Agents");
+    } catch (e) {
+      signaler(e);
+      return;
+    }
+    const choisi = $("del").value;
+    $("del").innerHTML = `<option value="">— choisir un agent —<\/option>` + agents.filter((a) => !a.Supprime).map((a) => `<option value="${a.id}">${echapper(a.Nom)}${a.Email ? ` (${echapper(a.Email)})` : ""}<\/option>`).join("");
+    $("del").value = agents.some((a) => String(a.id) === choisi && !a.Supprime) ? choisi : "";
+    $("liste").innerHTML = agents.map((a) => `<tr><td>${echapper(a.Nom)}<\/td><td>${etatHtml(a)}<\/td><\/tr>`).join("");
+  });
+  async function agir(bouton, action) {
+    bouton.disabled = true;
+    try {
+      await action();
+    } catch (e) {
+      dire(e.message, "err");
+    }
+    bouton.disabled = false;
+    await recharger();
+  }
+  $("go").onclick = () => agir($("go"), async () => {
+    const nom = $("nom").value.trim(), email = minuscules($("email").value);
+    if (!nom) return dire("Indiquez au moins le nom de l'agent.", "err");
+    if (email && !EMAIL.test(email)) return dire("Adresse e-mail invalide.", "err");
+    agents = await lireTable("Agents");
+    const existant = agents.find((a) => minuscules(a.Nom) === nom.toLowerCase());
+    if (existant && !existant.Supprime) return dire(`« ${nom} » existe déjà dans Agents.`, "err");
+    if (email && agents.some((a) => a !== existant && minuscules(a.Email) === email)) return dire("Cet e-mail est déjà utilisé par un autre agent.", "err");
+    if (existant) await mettreAJour("Agents", existant.id, { Email: email, Supprime: false });
+    else await ajouter("Agents", { Nom: nom, Email: email });
+    $("nom").value = $("email").value = "";
+    dire(`✓ Agent « ${nom} » ${existant ? "réactivé" : "créé"} : il pourra gérer ses pièces dans le Planning.` + (email ? " Pensez à lui partager le document en Éditeur." : " Ajoutez son e-mail dans Agents pour qu'il ait ses droits."), "ok");
+  });
+  $("rm").onclick = () => agir($("rm"), async () => {
+    const id = Number($("del").value);
+    if (!id) return dire("Choisissez un agent à supprimer.", "err");
+    const [planning, actuels] = await Promise.all([lireTable("Planning"), lireTable("Agents")]);
+    const agent = actuels.find((a) => a.id === id), lignes = planning.filter((l) => l.Agent === id).length;
+    if (!agent) return dire("Cet agent n'existe plus.", "err");
+    let remettre;
+    if (lignes) {
+      await mettreAJour("Agents", id, { Email: "", Supprime: true });
+      remettre = () => mettreAJour("Agents", id, { Email: agent.Email, Supprime: agent.Supprime });
+      dire(`✓ Accès retiré. « ${agent.Nom} » reste dans Agents, car ${lignes} ligne(s) du planning lui sont affectées.`, "ok");
+    } else {
+      remettre = await supprimer("Agents", id);
+      dire(`✓ Agent « ${agent.Nom} » supprimé.`, "ok");
+    }
+    proposerAnnulation(lignes ? "Accès retiré" : "Agent supprimé", async () => {
+      await remettre();
+      dire(`« ${agent.Nom} » est rétabli.`, "ok");
+      await recharger();
+    });
+  });
+  $("del").onchange = () => dire("");
+  grist.ready({ requiredAccess: "full" });
+  grist.onRecords(recharger);
+  recharger();
+})();
+</script>
+</body></html>

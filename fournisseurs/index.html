@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Fournisseurs</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#1d2433;font-size:13.5px}
+#wrap{padding:12px 14px 30px}
+#bar{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.recherche{flex:1;max-width:340px}
+#q{font-size:14px;padding:6px 10px;border:1px solid #d0d5dd;border-radius:6px}
+#nv,#az{border:0;background:#0d2b5c;color:#fff;border-radius:6px;padding:7px 12px;font-weight:600;cursor:pointer}
+.k{color:#475467}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));border-top:1px solid #c9cfd8;border-left:1px solid #c9cfd8}
+.c{border-right:1px solid #c9cfd8;border-bottom:1px solid #c9cfd8;padding:10px 12px;line-height:1.45;position:relative}
+.c.sel{background:#f5f8ff;box-shadow:inset 0 0 0 2px #84adff}
+.n{font-weight:700;font-size:14.5px;padding-right:58px;outline:none;border-radius:3px;cursor:text;display:inline-block;min-width:60px}
+.ed:focus,.n:focus{background:#fff;box-shadow:0 0 0 2px #84adff;outline:none}
+.tools{position:absolute;top:8px;right:8px;display:flex;gap:2px}
+.tools button{border:0;background:none;cursor:pointer;color:#98a2b3;font-size:12.5px;border-radius:4px;padding:1px 5px}
+.tools button:hover{color:#1d2433;background:#eef2f6}
+.sep{border-top:1px solid #98a2b3;margin:6px 0}
+a{color:#1570ef;word-break:break-all}
+.row{display:flex;align-items:flex-start;gap:4px;border-radius:4px;padding:0 2px}
+.row:hover{background:#f2f4f7}
+.row .ed{flex:1;outline:none;border-radius:3px;padding:0 2px;word-break:break-word}
+.row .x{visibility:hidden;border:0;background:none;color:#b42318;cursor:pointer;font-size:12px;padding:0 3px}
+.row:hover .x{visibility:visible}
+.add{width:100%;border:0;border-bottom:1px dashed #e4e7ec;font:inherit;font-size:12.5px;padding:3px 2px;outline:none;background:transparent;margin-top:2px}
+.add::placeholder{color:#98a2b3}
+.lab{font-size:11.5px;color:#667085;margin-top:2px}
+.bul::before{content:"•";color:#475467;margin-right:4px}
+.hb{cursor:grab;color:#98a2b3;user-select:none;margin-right:6px;font-weight:400}
+.c.over{outline:2px dashed #1570ef;outline-offset:-3px}
+.c.drag{opacity:.45}
+.fm{margin:4px 0 2px;display:grid;grid-template-columns:72px 1fr;gap:4px 6px;align-items:center;font-size:12.5px}
+.fm label{color:#667085}
+.fm input{font:inherit;font-size:12.5px;padding:3px 6px;border:1px solid #d0d5dd;border-radius:4px;width:100%}
+.fm button{grid-column:2;justify-self:start;border:0;background:#0d2b5c;color:#fff;border-radius:4px;padding:4px 10px;cursor:pointer;font-size:12px}
+.tools .fiche.on{background:#0d2b5c;color:#fff}
+.cp{margin-left:6px;border:1px solid #d0d5dd;background:#fff;color:#344054;border-radius:4px;font-size:11px;padding:0 6px;cursor:pointer;line-height:17px}
+.cp:hover{background:#f2f4f7}
+</style></head><body><div id="wrap"><div id="bar"><input id="q" type="search" placeholder="Rechercher un fournisseur, un code, une pièce…"><button id="nv">＋ Fournisseur</button><button id="az" title="Classer les cartes par ordre alphabétique du nom (modifiable ensuite avec ⠿)">A→Z</button><span class="k" style="font-size:12px">Clique sur un texte pour le corriger · ⠿ pour déplacer une carte · ✎ pour modifier codes NACRES, contact, e-mail, téléphone et lien.</span></div><div id="grid"></div></div><script>
+(() => {
+  // src/commun/texte.js
+  var ENTITES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var echapper = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITES[c]);
+  var sansAccents = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  function correspond(texte, recherche2) {
+    const t = sansAccents(texte);
+    return sansAccents(recherche2).split(/\s+/).every((mot) => t.includes(mot));
+  }
+
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne = { id };
+      for (const k of cles) ligne[k] = table[k][i];
+      return ligne;
+    });
+  }
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  async function modifier(actions) {
+    try {
+      return (await grist.docApi.applyUserActions(actions))?.retValues ?? [];
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var ajouter = async (table, champs) => (await modifier([["AddRecord", table, null, champs]]))[0];
+  var mettreAJour = (table, id, champs) => modifier([["UpdateRecord", table, id, champs]]);
+  var colonnesConnues = /* @__PURE__ */ new Map();
+  async function colonnesDonnees(table) {
+    if (!colonnesConnues.has(table)) {
+      const [tables, colonnes] = await Promise.all([lireTable("_grist_Tables"), lireTable("_grist_Tables_column")]);
+      const parent2 = tables.find((t) => t.tableId === table)?.id;
+      colonnesConnues.set(table, colonnes.filter((c) => c.parentId === parent2 && !c.isFormula && !c.colId.startsWith("gristHelper_")).map((c) => c.colId));
+    }
+    return colonnesConnues.get(table);
+  }
+  var champsRestaurables = (ligne, colonnes) => Object.fromEntries(colonnes.filter((c) => c in ligne).map((c) => [c, ligne[c]]));
+  async function supprimer(table, id) {
+    const ligne = (await lireTable(table)).find((l) => l.id === id);
+    if (!ligne) throw new ErreurGrist("Cette ligne n'existe plus.");
+    const champs = champsRestaurables(ligne, await colonnesDonnees(table));
+    await modifier([["RemoveRecord", table, id]]);
+    return () => modifier([["AddRecord", table, id, champs]]);
+  }
+  function regrouper(charger) {
+    let enCours = null, encore = false;
+    return function lancer() {
+      if (enCours) {
+        encore = true;
+        return enCours;
+      }
+      enCours = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours = null;
+        }
+      })();
+      return enCours;
+    };
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var STYLE_BOUTON = "background:#fff;color:#1d2433;border:0;border-radius:5px;padding:4px 10px;cursor:pointer;font-weight:600;font-size:13px";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte, duree, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree);
+  }
+  var message = (texte, duree = 4500) => afficher(texte, duree);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+  function proposerAnnulation(texte, annuler, duree = 12e3) {
+    const b = document.createElement("button");
+    b.textContent = "↶ Annuler";
+    b.style.cssText = STYLE_BOUTON;
+    b.onclick = async () => {
+      bandeau.remove();
+      try {
+        await annuler();
+      } catch (e) {
+        signaler(e);
+      }
+    };
+    afficher(texte, duree, b);
+  }
+  function ajouterStyle(css) {
+    const s = document.createElement("style");
+    s.textContent = css;
+    document.head.append(s);
+  }
+  var texteDe = (el) => el.textContent.replace(/\s+/g, " ").trim();
+  function champRecherche(champ2, prevenir) {
+    ajouterStyle(".recherche{position:relative;display:inline-flex}.recherche input{width:100%;padding-right:26px}.recherche input::-webkit-search-cancel-button{display:none}.recherche button{position:absolute;right:7px;top:50%;margin-top:-8px;width:16px;height:16px;border:0;border-radius:50%;background:#98a2b3;color:#fff;font:bold 9px/16px Arial,sans-serif;padding:0;cursor:pointer}");
+    const cadre = document.createElement("span"), croix = document.createElement("button");
+    cadre.className = "recherche";
+    croix.type = "button";
+    croix.title = "Effacer la recherche";
+    croix.textContent = "✕";
+    champ2.replaceWith(cadre);
+    cadre.append(champ2, croix);
+    const maj = () => {
+      croix.hidden = !champ2.value;
+      prevenir(champ2.value);
+    };
+    champ2.addEventListener("input", maj);
+    croix.onclick = () => {
+      champ2.value = "";
+      maj();
+      champ2.focus();
+    };
+    croix.hidden = !champ2.value;
+    return { vider() {
+      champ2.value = "";
+      maj();
+    } };
+  }
+  async function copier(texte) {
+    try {
+      await navigator.clipboard.writeText(texte);
+      return true;
+    } catch {
+    }
+    const zone = document.createElement("textarea");
+    zone.value = texte;
+    zone.style.cssText = "position:fixed;opacity:0";
+    document.body.append(zone);
+    zone.select();
+    try {
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      zone.remove();
+    }
+  }
+  function apresClic(afficher3) {
+    let appuye = false, demande = false;
+    document.addEventListener("pointerdown", () => {
+      appuye = true;
+    }, true);
+    for (const type of ["pointerup", "pointercancel", "dragend"]) document.addEventListener(type, () => setTimeout(() => {
+      appuye = false;
+      if (demande) {
+        demande = false;
+        afficher3();
+      }
+    }, 0), true);
+    return () => {
+      if (appuye) demande = true;
+      else afficher3();
+    };
+  }
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+
+  // src/widgets/fournisseurs/fiche.js
+  var enListe = (v) => String(v || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  function lireLien(v) {
+    const s = String(v || "").trim();
+    if (!s) return null;
+    const m = s.match(/^(.*?)\s*((?:https?|mailto|tel):\S+)$/i);
+    if (m) return { texte: m[1].replace(/^🔗\s*/, "") || m[2].replace(/^mailto:/i, ""), url: m[2] };
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)) return { texte: s, url: "mailto:" + s };
+    if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(s)) return { texte: s, url: "https://" + s };
+    return { texte: s, url: null };
+  }
+  function valeurChamp(champ2, saisie) {
+    const v = saisie.trim();
+    if (!v) return "";
+    if (champ2 === "Email") return `${v} mailto:${v}`;
+    if (champ2 === "Lien") return "🔗 " + (/^[a-z]+:/i.test(v) ? v : "https://" + v);
+    return v;
+  }
+  function remplacer(liste, ancien, nouveau, position) {
+    let i = liste.indexOf(ancien);
+    if (i < 0) i = nouveau ? liste.length : -1;
+    else if (liste[position] === ancien) i = position;
+    if (i < 0) return liste;
+    return [...liste.slice(0, i), ...nouveau ? [nouveau] : [], ...liste.slice(i + 1)];
+  }
+
+  // src/widgets/fournisseurs/main.js
+  var TABLE = "Fournisseurs";
+  var fiches = [];
+  var recherche = "";
+  var ouverte = null;
+  var glissee = null;
+  var aViser = null;
+  var rang = (f) => f.Ordre || 1e9 + f.id;
+  var classees = () => [...fiches].sort((a, b) => rang(a) - rang(b));
+  var ficheDe = (el) => fiches.find((f) => f.id === Number(el.closest(".c")?.dataset.id));
+  var ligneHtml = (col, texte, i, classe = "") => `<div class="row ${classe}"><span class="ed" contenteditable="true" data-col="${col}" data-i="${i}"
+  >${echapper(texte)}<\/span><button class="x" title="Supprimer la ligne">✕<\/button><\/div>`;
+  var ajoutHtml = (col, indication) => `<input class="add" data-col="${col}" placeholder="${indication}">`;
+  var lienHtml = (l) => !l ? "" : `<div>${l.url ? `<a href="${echapper(l.url)}" target="_blank" rel="noopener">${echapper(l.texte)}<\/a>` : echapper(l.texte)}<\/div>`;
+  var coordonneesHtml = (f) => (f.Contact ? `<div>${echapper(f.Contact)}<\/div>` : "") + lienHtml(lireLien(f.Email)) + (f.Telephone ? `<div><span class="k">Tél. :<\/span> ${echapper(f.Telephone)}<\/div>` : "") + lienHtml(lireLien(f.Lien));
+  function formulaireHtml(f) {
+    const adresse = (v) => {
+      const l = lireLien(v);
+      return l ? (l.url || l.texte).replace(/^mailto:/i, "") : "";
+    };
+    const champ2 = (nom, col, valeur) => `<label>${nom}<\/label><input class="fx" data-col="${col}" value="${echapper(valeur)}">`;
+    return `<div class="fm">${champ2("Contact", "Contact", f.Contact)}${champ2("E-mail", "Email", adresse(f.Email))}
+    ${champ2("Téléphone", "Telephone", f.Telephone)}${champ2("Lien", "Lien", adresse(f.Lien))}<button class="fini">Terminé<\/button><\/div>`;
+  }
+  function carteHtml(f) {
+    const codes = enListe(f.Codes_NACRES), articles = enListe(f.A_commander), modif = ouverte === f.id;
+    return `<div class="c" data-id="${f.id}"><div class="tools">
+      <button class="fiche${modif ? " on" : ""}" title="Modifier codes NACRES, contact, e-mail, téléphone, lien">✎<\/button>
+      <button class="del" title="Supprimer le fournisseur">🗑<\/button><\/div>
+    <span class="hb" draggable="true" title="Glisser sur une autre carte pour échanger leurs places">⠿<\/span>
+    <span class="n" contenteditable="true">${echapper(f.Fournisseur)}<\/span><div class="sep"><\/div>
+    <div class="lab">Code NACRES<\/div>${modif ? codes.map((x, i) => ligneHtml("Codes_NACRES", x, i)).join("") + ajoutHtml("Codes_NACRES", "＋ code NACRES (ex. RA15 (outils))") + formulaireHtml(f) : codes.map((x) => `<div class="row"><span>${echapper(x)}<\/span><\/div>`).join("") + coordonneesHtml(f)}
+    <div class="sep"><\/div><div class="lab">À commander${articles.length ? `<button class="cp" title="Copier la liste à commander">📋 Copier<\/button>` : ""}<\/div>
+    ${articles.map((x, i) => ligneHtml("A_commander", x, i, "bul")).join("")}${ajoutHtml("A_commander", "＋ article à commander")}<\/div>`;
+  }
+  var memeTexte = (texte, el) => String(texte || "").replace(/\s+/g, " ") === texteDe(el);
+  var cleAjout = (i) => i.closest(".c").dataset.id + i.dataset.col;
+  var enRendu = false;
+  var afficher2 = apresClic(() => {
+    const actif = document.activeElement;
+    if (actif?.isContentEditable || actif?.classList.contains("fx")) return;
+    const saisies = new Map([...document.querySelectorAll(".add")].map((i) => [cleAjout(i), i.value]));
+    const focus = actif?.classList.contains("add") ? cleAjout(actif) : null;
+    enRendu = true;
+    $("grid").innerHTML = classees().filter((f) => correspond([f.Fournisseur, f.Codes_NACRES, f.Contact, f.Email, f.A_commander].join(" "), recherche)).map(carteHtml).join("");
+    for (const i of document.querySelectorAll(".add")) {
+      i.value = saisies.get(cleAjout(i)) || "";
+      if (cleAjout(i) === focus) i.focus();
+    }
+    enRendu = false;
+    const vise = aViser && document.querySelector(aViser);
+    if (vise) {
+      aViser = null;
+      vise.scrollIntoView({ block: "nearest" });
+      vise.focus();
+    }
+  });
+  var recharger = regrouper(async () => {
+    try {
+      fiches = await lireTable(TABLE);
+      afficher2();
+    } catch (e) {
+      signaler(e);
+    }
+  });
+  async function agir(action) {
+    try {
+      await action();
+    } catch (e) {
+      signaler(e);
+    }
+    await recharger();
+  }
+  async function modifierListe(id, col, changer) {
+    const f = (await lireTable(TABLE)).find((x) => x.id === id);
+    if (!f) throw new Error("Ce fournisseur n'existe plus.");
+    const avant = enListe(f[col]), apres = changer(avant);
+    if (apres.join("\n") !== avant.join("\n")) await mettreAJour(TABLE, id, { [col]: apres.join("\n") });
+  }
+  var corrigerLigne = (id, col, ancien, nouveau, position) => agir(async () => {
+    await modifierListe(id, col, (l) => remplacer(l, ancien, nouveau, position));
+    if (!nouveau) proposerAnnulation("Ligne retirée", async () => {
+      await modifierListe(id, col, (l) => [...l.slice(0, position), ancien, ...l.slice(position)]);
+      await recharger();
+    });
+  });
+  async function ajouterDepuis(champ2) {
+    const texte = champ2.value.trim(), id = ficheDe(champ2)?.id, col = champ2.dataset.col, cle = cleAjout(champ2);
+    if (!texte || !id) return;
+    champ2.value = "";
+    try {
+      await modifierListe(id, col, (l) => [...l, texte]);
+    } catch (e) {
+      signaler(e);
+      const c = [...document.querySelectorAll(".add")].find((i) => cleAjout(i) === cle);
+      if (c && !c.value) c.value = texte;
+      return;
+    }
+    await recharger();
+  }
+  var renumeroter = (ids) => agir(() => modifier([["BulkUpdateRecord", TABLE, ids, { Ordre: ids.map((_, i) => i + 1) }]]));
+  $("nv").onclick = () => agir(async () => {
+    const dernier = Math.max(0, ...fiches.map((f) => f.Ordre || 0));
+    aViser = `.c[data-id="${await ajouter(TABLE, { Fournisseur: "", Ordre: dernier + 1 })}"] .n`;
+    champ.vider();
+  });
+  $("az").onclick = () => fiches.length && renumeroter([...fiches].sort((a, b) => String(a.Fournisseur || "").trim().localeCompare(String(b.Fournisseur || "").trim(), "fr", { sensitivity: "base", numeric: true })).map((f) => f.id));
+  $("grid").addEventListener("click", async (e) => {
+    const f = ficheDe(e.target), c = e.target.classList;
+    if (!f) return;
+    if (c.contains("x")) {
+      const ligne = e.target.previousElementSibling, { col, i } = ligne.dataset, liste = enListe(f[col]);
+      const position = memeTexte(liste[i], ligne) ? Number(i) : liste.findIndex((x) => memeTexte(x, ligne));
+      if (position >= 0) corrigerLigne(f.id, col, liste[position], "", position);
+    }
+    if (c.contains("del")) agir(async () => {
+      const remettre = await supprimer(TABLE, f.id);
+      proposerAnnulation("Fournisseur supprimé", async () => {
+        await remettre();
+        await recharger();
+      });
+    });
+    if (c.contains("fiche") || c.contains("fini")) {
+      ouverte = c.contains("fini") || ouverte === f.id ? null : f.id;
+      if (ouverte) aViser = ".fx";
+      afficher2();
+    }
+    if (c.contains("cp")) {
+      e.target.textContent = await copier(enListe(f.A_commander).join("\n")) ? "✓ Copié" : "Copie impossible";
+      setTimeout(() => {
+        e.target.textContent = "📋 Copier";
+      }, 1600);
+    }
+  });
+  document.addEventListener("change", (e) => {
+    const f = e.target.classList.contains("fx") && ficheDe(e.target), col = e.target.dataset.col;
+    if (f) agir(() => mettreAJour(TABLE, f.id, { [col]: valeurChamp(col, e.target.value) }));
+  });
+  document.addEventListener("focusout", (e) => {
+    const c = e.target.classList, f = !enRendu && ficheDe(e.target);
+    if (!f) return;
+    if (c.contains("add")) {
+      ajouterDepuis(e.target);
+      return;
+    }
+    const texte = e.target.isContentEditable ? texteDe(e.target) : null;
+    if (c.contains("n") && texte && texte !== (f.Fournisseur || "")) {
+      agir(() => mettreAJour(TABLE, f.id, { Fournisseur: texte }));
+      return;
+    }
+    if (c.contains("ed")) {
+      const { col, i } = e.target.dataset, ancien = enListe(f[col])[i];
+      if (!memeTexte(ancien, e.target)) {
+        corrigerLigne(f.id, col, ancien, texte, Number(i));
+        return;
+      }
+    }
+    setTimeout(afficher2, 0);
+  });
+  document.addEventListener("keydown", (e) => {
+    const c = e.target.classList, f = ficheDe(e.target);
+    if (c.contains("add") && e.key === "Enter") ajouterDepuis(e.target);
+    if (c.contains("fx") && e.key === "Enter") e.target.blur();
+    if (f && e.target.isContentEditable && (e.key === "Enter" || e.key === "Escape")) {
+      e.preventDefault();
+      if (e.key === "Escape") e.target.textContent = (c.contains("n") ? f.Fournisseur : enListe(f[e.target.dataset.col])[e.target.dataset.i]) || "";
+      e.target.blur();
+    }
+  });
+  var nettoyer = () => document.querySelectorAll(".c.over,.c.drag").forEach((c) => c.classList.remove("over", "drag"));
+  document.addEventListener("dragstart", (e) => {
+    glissee = e.target.classList?.contains("hb") ? ficheDe(e.target) : null;
+    if (!glissee) return;
+    e.target.closest(".c").classList.add("drag");
+    e.dataTransfer.setData("text/plain", "fournisseur");
+    e.dataTransfer.effectAllowed = "move";
+  });
+  document.addEventListener("dragover", (e) => {
+    const c = glissee && e.target.closest?.(".c");
+    if (!c) return;
+    e.preventDefault();
+    document.querySelectorAll(".c.over").forEach((x) => x.classList.remove("over"));
+    if (Number(c.dataset.id) !== glissee.id) c.classList.add("over");
+  });
+  document.addEventListener("drop", (e) => {
+    const source = glissee, cible = glissee && e.target.closest?.(".c") && ficheDe(e.target);
+    if (!source) return;
+    e.preventDefault();
+    nettoyer();
+    glissee = null;
+    if (cible && cible.id !== source.id) renumeroter(classees().map((f) => f.id).map((id) => id === source.id ? cible.id : id === cible.id ? source.id : id));
+  });
+  document.addEventListener("dragend", () => {
+    glissee = null;
+    nettoyer();
+  });
+  var champ = champRecherche($("q"), (v) => {
+    recherche = v;
+    afficher2();
+  });
+  grist.ready({ requiredAccess: "full" });
+  grist.onRecords(recharger);
+  recharger();
+})();
+</script>
+</body></html>

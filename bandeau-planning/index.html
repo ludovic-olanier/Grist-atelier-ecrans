@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Où en est-on ? (planning)</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+/* Responsive : le cadre Grist garde une hauteur proportionnelle à la fenêtre ; la taille du texte suit la largeur (vw),
+   qui est la seule dimension fiable dans ce widget (le builder impose une hauteur interne minimale de 150 px). */
+html,body{margin:0;background:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#262633;overflow:hidden}
+:root{--nw:clamp(16px,1.6vw,32px);--n:var(--nw);--l:clamp(11px,.72vw,14px);--pad:clamp(3px,.35vw,9px)}
+@media (min-width:1900px){:root{--nw:clamp(26px,1.45vw,40px);--n:var(--nw);--l:14px}.t .l{white-space:normal}.l b{display:block}}
+#k{display:flex;height:var(--hk,auto);gap:var(--pad);padding:var(--pad) calc(var(--pad)*1.5);box-sizing:border-box}
+.t{flex:1;min-width:0;display:flex;align-items:center;gap:calc(var(--n)*.4);padding:var(--pad) calc(var(--n)*.45);border-radius:8px;border:1px solid #e4e7ec;white-space:nowrap;overflow:hidden}
+.t.c{flex:1.05}
+.n{font-size:var(--n);font-weight:800;line-height:1.1}
+.l{font-size:var(--l);line-height:1.25;color:#475467;overflow:hidden;text-overflow:ellipsis}
+.l b{color:#262633}
+.sep{color:#98A2B3;margin:0 .35em}
+.r{background:#FEF3F2;border-color:#FECDCA}.r .n{color:#B42318}
+.o{background:#FFFAEB;border-color:#FEDF89}.o .n{color:#B54708}
+.g{background:#ECFDF3;border-color:#ABEFC6}.g .n{color:#067647}
+.b{background:#F5F8FF;border-color:#D1E0FF;justify-content:center}.b .n{color:#1849A9}
+.b .u{font-size:calc(var(--n)*.6);font-weight:700;color:#1849A9}
+@media (max-width:900px){.opt{display:none}}
+/* Le script plafonne la taille des chiffres (--nh) selon la hauteur du cadre */
+:root{--n:min(var(--nw),var(--nh,100px))}
+@media (min-width:1900px){:root{--n:min(var(--nw),var(--nh,100px))}}
+#k{align-items:stretch}
+</style></head><body><div id="k">Chargement…</div><script>
+(() => {
+  // src/commun/texte.js
+  var ENTITES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var echapper = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITES[c]);
+  var nombre = (v, decimales = 1) => v == null || v === "" || Number.isNaN(Number(v)) ? "–" : Number(v).toLocaleString("fr-FR", { maximumFractionDigits: decimales });
+
+  // src/commun/dates.js
+  var FORMATS = {
+    court: { day: "2-digit", month: "2-digit", year: "2-digit" },
+    normal: { day: "2-digit", month: "2-digit", year: "numeric" },
+    long: { day: "numeric", month: "long", year: "numeric" }
+  };
+  function enSecondes(v) {
+    const s = v && typeof v.getTime === "function" ? v.getTime() / 1e3 : v;
+    return typeof s === "number" && Number.isFinite(s) ? s : null;
+  }
+  function formaterDate(v, format = "normal") {
+    const s = enSecondes(v);
+    return s === null ? "" : new Date(s * 1e3).toLocaleDateString("fr-FR", { timeZone: "UTC", ...FORMATS[format] });
+  }
+
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne = { id };
+      for (const k of cles) ligne[k] = table[k][i];
+      return ligne;
+    });
+  }
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  function regrouper(charger) {
+    let enCours = null, encore = false;
+    return function lancer() {
+      if (enCours) {
+        encore = true;
+        return enCours;
+      }
+      enCours = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours = null;
+        }
+      })();
+      return enCours;
+    };
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte, duree, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree);
+  }
+  var message = (texte, duree = 4500) => afficher(texte, duree);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+  function evolution(actuel, avant) {
+    const ecart = actuel - avant;
+    return {
+      phrase: ecart > 0 ? `▲ +${ecart} en une semaine` : ecart < 0 ? `▼ ${ecart} en une semaine` : "stable sur une semaine",
+      couleur: actuel === 0 ? "g" : ecart > 0 ? "r" : "o"
+    };
+  }
+
+  // src/commun/cadre.js
+  function hauteurCadre() {
+    try {
+      const cadre = window.frameElement;
+      if (parent === window || !cadre || !parent.innerHeight) return innerHeight;
+      cadre.style.minHeight = "0";
+      cadre.style.height = parent.innerHeight + "px";
+      return parent.innerHeight;
+    } catch {
+      return innerHeight;
+    }
+  }
+  function suivreTaille(ajuster2) {
+    addEventListener("resize", ajuster2);
+    try {
+      if (parent !== window) parent.addEventListener("resize", ajuster2);
+    } catch {
+    }
+    setInterval(ajuster2, 3e3);
+    ajuster2();
+  }
+
+  // src/widgets/bandeau-planning/main.js
+  function afficher2(d) {
+    if (!d) {
+      $("k").textContent = "";
+      return;
+    }
+    const { phrase, couleur } = evolution(d.Plus_8s, d.Plus_8s_J7), point = `<span class="sep">·<\/span>`;
+    const bulle = `pièces en attente depuis plus de 8 semaines (lignes grisées) · ${phrase} · sur ${d.Stock} pièces en attente`;
+    $("k").innerHTML = `<div class="t ${couleur}" title="${echapper(bulle)}"><div class="n">${echapper(d.Plus_8s)}<\/div>
+      <div class="l"><b>pièces en attente depuis plus de 8 semaines<\/b><span class="opt"> (lignes grisées)<\/span>${point}${phrase}<span
+        class="opt">${point}sur ${echapper(d.Stock)} pièces en attente<\/span><\/div><\/div>
+    <div class="t b c" title="Date de sortie estimée pour une demande faite aujourd'hui et délai en semaines">
+      <div class="n">${formaterDate(d.Sortie_nouvelle_demande, "long") || "–"}<\/div><span class="sep n" style="font-weight:400">·<\/span>
+      <div class="n">${nombre(d.Semaines_de_stock)} <span class="u">semaines de délai<\/span><\/div><\/div>`;
+  }
+  var recharger = regrouper(async () => {
+    try {
+      afficher2((await lireTable("Tableau_de_bord"))[0]);
+    } catch (e) {
+      if (e.refus) afficher2(null);
+      else signaler(e);
+    }
+  });
+  function ajuster() {
+    const h = Math.min(hauteurCadre(), 170), style = document.documentElement.style, borner = (min, v, max) => Math.max(min, Math.min(max, Math.round(v))) + "px";
+    if (h < 24) return;
+    style.setProperty("--hk", Math.floor(h) + "px");
+    style.setProperty("--nh", borner(14, h * 0.42, 64));
+    style.setProperty("--pad", borner(3, h * 0.07, 12));
+  }
+  grist.ready({ requiredAccess: "full" });
+  grist.onRecords(recharger);
+  recharger();
+  suivreTaille(ajuster);
+})();
+</script>
+</body></html>

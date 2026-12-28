@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Saisie du temps à la clôture</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+body{font-family:system-ui,Segoe UI,Arial,sans-serif;margin:0;padding:16px;color:#1d2433;background:#fff;font-size:14px}
+h2{font-size:16px;margin:0 0 12px;color:#0d2b5c}
+.etat{font-size:18px;font-weight:700;margin-bottom:6px}.on{color:#067647}.off{color:#6b7385}
+p{color:#4a5263;max-width:520px}
+button{font-size:15px;padding:9px 18px;border:0;border-radius:6px;background:#0d2b5c;color:#fff;cursor:pointer}
+button:disabled{opacity:.5}
+</style></head><body>
+<h2>Saisie du temps à la clôture</h2>
+<div id="etat" class="etat">Chargement…</div>
+<p>Quand c'est activé, le bouton de statut apparaît en bas du Planning et du mobile, et le temps passé est obligatoire pour passer une ligne à Terminé.</p>
+<button id="basculer" disabled>Activer</button>
+<script>
+(() => {
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne2 = { id };
+      for (const k of cles) ligne2[k] = table[k][i];
+      return ligne2;
+    });
+  }
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  async function modifier(actions) {
+    try {
+      return (await grist.docApi.applyUserActions(actions))?.retValues ?? [];
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var ajouter = async (table, champs) => (await modifier([["AddRecord", table, null, champs]]))[0];
+  var mettreAJour = (table, id, champs) => modifier([["UpdateRecord", table, id, champs]]);
+  function regrouper(charger) {
+    let enCours = null, encore = false;
+    return function lancer() {
+      if (enCours) {
+        encore = true;
+        return enCours;
+      }
+      enCours = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours = null;
+        }
+      })();
+      return enCours;
+    };
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte, duree, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree);
+  }
+  var message = (texte, duree = 4500) => afficher(texte, duree);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+
+  // src/widgets/interrupteur/main.js
+  var CLE = "editors";
+  var ligne = null;
+  var recharger = regrouper(async () => {
+    try {
+      ligne = (await lireTable("Parametres")).find((l) => l.Cle === CLE) ?? null;
+      const actif = !!ligne?.Actif;
+      $("etat").textContent = actif ? "● Activé" : "○ Désactivé";
+      $("etat").className = "etat " + (actif ? "on" : "off");
+      $("basculer").textContent = actif ? "Désactiver" : "Activer";
+      $("basculer").disabled = false;
+    } catch (e) {
+      signaler(e);
+    }
+  });
+  $("basculer").onclick = async () => {
+    const actif = !ligne?.Actif;
+    $("basculer").disabled = true;
+    try {
+      if (ligne) await mettreAJour("Parametres", ligne.id, { Actif: actif });
+      else await ajouter("Parametres", { Cle: CLE, Actif: actif });
+      message(actif ? "Activé." : "Désactivé.");
+    } catch (e) {
+      signaler(e);
+    }
+    await recharger();
+  };
+  grist.ready({ requiredAccess: "full" });
+  grist.onRecords(recharger);
+  recharger();
+})();
+</script>
+</body></html>

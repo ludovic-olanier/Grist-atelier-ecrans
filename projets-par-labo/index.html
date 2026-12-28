@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Projets par année et par labo</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+#w{display:flex;height:100%}#c{flex:1;min-width:0;margin-top:22px}
+#lg{width:170px;overflow:auto;padding:34px 6px 8px;box-sizing:border-box}
+.li{display:flex;align-items:center;gap:6px;margin:2px 0}.sw{width:12px;height:12px;border:1px solid rgba(0,0,0,.2);flex:none}
+</style></head><body>
+<button id="png">⤓ Exporter en PNG</button>
+<div id="w"><div id="c"></div><div id="lg"></div></div>
+<script>
+(() => {
+  // src/commun/texte.js
+  var ENTITES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var echapper = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITES[c]);
+
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne = { id };
+      for (const k of cles) ligne[k] = table[k][i];
+      return ligne;
+    });
+  }
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var lireSiPermis = (nom) => lireTable(nom).catch((e) => {
+    if (e.refus) return [];
+    throw e;
+  });
+  var lireReglages = async () => Object.fromEntries((await lireSiPermis("Reglages")).map((l) => [l.Cle, String(l.Valeur || "")]));
+  function regrouper(charger) {
+    let enCours = null, encore = false;
+    return function lancer() {
+      if (enCours) {
+        encore = true;
+        return enCours;
+      }
+      enCours = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours = null;
+        }
+      })();
+      return enCours;
+    };
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte2, duree, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte2);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree);
+  }
+  var message = (texte2, duree = 4500) => afficher(texte2, duree);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+  function ajouterStyle(css) {
+    const s = document.createElement("style");
+    s.textContent = css;
+    document.head.append(s);
+  }
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+
+  // src/graphiques/graphique.css
+  var graphique_default = 'html,body{margin:0;height:100%;background:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#262633;overflow:hidden}\n#png{position:absolute;top:4px;right:6px;z-index:5;border:1px solid #d9d9d9;border-radius:3px;background:#fff;padding:3px 9px;font-size:12px;cursor:pointer;font-family:inherit}\n#tip{position:fixed;display:none;pointer-events:none;background:#262633;color:#fff;padding:4px 8px;border-radius:4px;font-size:12px;white-space:nowrap;z-index:9}\n#ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:center;justify-content:center}\n#ov>div{background:#fff;padding:10px;border-radius:6px;max-width:95%;max-height:90%;overflow:auto;text-align:center}\n#ov img{max-width:min(100%,900px);max-height:70vh;border:1px solid #eee}\n#ov p{margin:8px 0 0}#ov a{color:#067647;font-weight:600}#ov button{border:0;background:none;color:#475467;cursor:pointer;text-decoration:underline;font:inherit}\n.bar:hover{opacity:.8}\n';
+
+  // src/graphiques/graphique.js
+  var ECRAN = { police: "inherit", zoom: 1, titre: "" };
+  var EXPORT = { largeur: 1600, hauteur: 900, police: "Arial, Helvetica, sans-serif", zoom: 3 };
+  function pasGraduation(max) {
+    const t = (max || 1) / 5, p = 10 ** Math.floor(Math.log10(t));
+    return [1, 2, 2.5, 5, 10].find((f) => f * p >= t) * p;
+  }
+  function texte(x, y, contenu, options = {}) {
+    const { taille, gras, ...autres } = options;
+    const attributs = { x, y, "font-size": taille, "font-weight": gras ? 700 : void 0, ...autres };
+    return `<text ${enAttributs(attributs)}>${echapper(contenu)}<\/text>`;
+  }
+  var enAttributs = (o) => Object.entries(o).filter(([, v]) => v !== void 0).map(([k, v]) => `${k}="${echapper(v)}"`).join(" ");
+  var forme = (nom, attributs, [avant, valeur = "", apres = ""] = []) => `<${nom} ${enAttributs({ ...attributs, ...avant ? { class: "bar", "data-avant": avant, "data-valeur": valeur, "data-apres": apres } : {} })}/>`;
+  function axe({ x1, x2, y, max, pas, taille, ecart = taille * 0.6, format = String }) {
+    let s = "";
+    for (let v = 0; v <= max + 1e-9; v += pas) s += forme("line", { x1, x2, y1: y(v), y2: y(v), stroke: "#e6e6e6" }) + texte(x1 - ecart, y(v) + taille * 0.35, format(v), { taille, "text-anchor": "end", fill: "#555" });
+    return s;
+  }
+  function brancherInfobulle() {
+    const bulle = document.createElement("div");
+    bulle.id = "tip";
+    document.body.append(bulle);
+    for (const type of ["mousemove", "mouseover", "click"]) document.addEventListener(type, (e) => {
+      const barre = e.target.closest?.(".bar");
+      if (!barre) {
+        if (type !== "click") bulle.style.display = "none";
+        return;
+      }
+      const { avant, valeur, apres } = barre.dataset, gras = document.createElement("b");
+      gras.textContent = valeur;
+      bulle.replaceChildren(avant, gras, apres);
+      bulle.style.display = "block";
+      const l = bulle.offsetWidth, x = e.clientX + 12 + l > innerWidth - 4 ? e.clientX - l - 12 : e.clientX + 12;
+      bulle.style.left = Math.max(4, x) + "px";
+      bulle.style.top = Math.max(4, e.clientY - 30) + "px";
+    });
+    document.addEventListener("mouseleave", () => {
+      bulle.style.display = "none";
+    });
+  }
+  function montrerImage(url, fichier) {
+    const voile = document.createElement("div");
+    voile.id = "ov";
+    voile.innerHTML = `<div><img alt=""><p><a>Télécharger le PNG<\/a> · ou clic droit sur l'image → « Copier l'image » · <button>Fermer<\/button><\/p><\/div>`;
+    voile.querySelector("img").src = url;
+    const lien = voile.querySelector("a");
+    lien.href = url;
+    lien.download = fichier;
+    voile.onclick = (e) => {
+      if (e.target === voile || e.target.tagName === "BUTTON") voile.remove();
+    };
+    document.body.append(voile);
+    lien.click();
+  }
+  function exporter(svg, fichier) {
+    const image = new Image();
+    image.onload = () => {
+      const toile = document.createElement("canvas"), g = toile.getContext("2d");
+      toile.width = EXPORT.largeur * EXPORT.zoom;
+      toile.height = EXPORT.hauteur * EXPORT.zoom;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(image, 0, 0, toile.width, toile.height);
+      montrerImage(toile.toDataURL("image/png"), fichier);
+    };
+    image.onerror = () => signaler(new Error("L'image n'a pas pu être créée."));
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+  function creerGraphique({ charger, dessiner: dessiner2, ecran, image, titre, fichier, apres }) {
+    let donnees = null;
+    const svg = (o) => `<svg xmlns="http://www.w3.org/2000/svg" width="${o.largeur * o.zoom}" height="${o.hauteur * o.zoom}" viewBox="0 0 ${o.largeur} ${o.hauteur}"
+    font-family="${o.police}" text-rendering="geometricPrecision"><rect width="${o.largeur}" height="${o.hauteur}" fill="#fff"/>${dessiner2(donnees, o)}<\/svg>`;
+    const tracer = () => {
+      if (!donnees) return;
+      $("c").innerHTML = svg({ ...ECRAN, ...ecran, largeur: $("c").clientWidth || 600, hauteur: $("c").clientHeight || 300 });
+      apres?.(donnees);
+    };
+    const recharger = regrouper(async () => {
+      try {
+        donnees = await charger();
+        tracer();
+      } catch (e) {
+        signaler(e);
+      }
+    });
+    ajouterStyle(graphique_default);
+    brancherInfobulle();
+    $("png").onclick = () => {
+      if (donnees) exporter(svg({ ...EXPORT, ...image, titre }), fichier);
+    };
+    addEventListener("resize", tracer);
+    grist.ready({ requiredAccess: "full" });
+    grist.onRecords(recharger);
+    recharger();
+  }
+
+  // src/widgets/projets-par-labo/calcul.js
+  var COULEURS = ["#ED7D31", "#A5A5A5", "#C55A11", "#FFC000", "#7030A0", "#F4B183", "#C00000", "#548235", "#8FAADC", "#BF8F00", "#B4C7E7", "#7F7F7F"];
+  var estStartup = (nom) => /^startups?$/i.test(String(nom || "").trim());
+  function parLabo(activite, laboratoires, equipes, ordre = []) {
+    const rang = (nom) => ordre.includes(nom) ? ordre.indexOf(nom) : ordre.length;
+    const laboStartup = laboratoires.find((l) => estStartup(l.Nom))?.id;
+    const startups = new Set(equipes.filter((e) => laboStartup && e.Laboratoire === laboStartup).map((e) => e.Nom));
+    const noms = new Map(laboratoires.map((l) => [l.id, estStartup(l.Nom) || startups.has(l.Nom) ? "Startups" : String(l.Nom || "")]));
+    const annees = /* @__PURE__ */ new Map();
+    for (const l of activite) {
+      if (!(l.Projets > 0) || !l.Annee || !noms.has(l.Laboratoire)) continue;
+      if (!annees.has(l.Annee)) annees.set(l.Annee, { annee: l.Annee, total: 0, projets: /* @__PURE__ */ new Map() });
+      const a = annees.get(l.Annee), nom = noms.get(l.Laboratoire);
+      a.total += l.Projets;
+      a.projets.set(nom, (a.projets.get(nom) || 0) + l.Projets);
+    }
+    let libre = 0;
+    const presents = [...new Set([...annees.values()].flatMap((a) => [...a.projets.keys()]))].sort((a, b) => rang(a) - rang(b) || a.localeCompare(b));
+    const labos = presents.map((nom) => ({ nom, couleur: laboratoires.find((l) => l.Nom === nom || nom === "Startups" && estStartup(l.Nom))?.Couleur || COULEURS[libre++ % COULEURS.length] }));
+    return { annees: [...annees.values()].sort((a, b) => a.annee - b.annee), labos };
+  }
+  function encre(fond) {
+    const [r, v, b] = [1, 3, 5].map((i) => parseInt(fond.slice(i, i + 2), 16));
+    return 0.299 * r + 0.587 * v + 0.114 * b < 140 ? "#fff" : "#262633";
+  }
+
+  // src/widgets/projets-par-labo/main.js
+  function dessiner({ annees, labos }, { largeur, hauteur, gauche, droite, haut, bas, taille, barreMax, titre }) {
+    const l = largeur - gauche - droite, h = hauteur - haut - bas, max = Math.max(1, ...annees.map((a) => a.total));
+    const pas = pasGraduation(max), sommet = Math.ceil(max * 1.08 / pas) * pas, y = (v) => haut + h - v / sommet * h;
+    const colonne = l / Math.max(1, annees.length), barre = Math.min(colonne * 0.7, barreMax), milieu = { "text-anchor": "middle" };
+    const legende = labos.map(({ nom, couleur }, i) => {
+      const x = largeur - droite + 40, ligne = haut + (labos.length - 1 - i) * 30;
+      return forme("rect", { x, y: ligne, width: 20, height: 20, fill: couleur, stroke: "rgba(0,0,0,.3)" }) + texte(x + 30, ligne + 16, nom, { taille: 19, fill: "#262633" });
+    }).join("");
+    return (titre ? texte(gauche + l / 2, haut * 0.53, titre, { ...milieu, taille: taille * 1.5, gras: true, fill: "#262633" }) + legende : "") + axe({ x1: gauche, x2: gauche + l, y, max: sommet, pas, taille }) + texte(0, 0, "Projets", { ...milieu, transform: `translate(${taille * 1.2},${haut + h / 2}) rotate(-90)`, taille: taille * 1.1, fill: "#555" }) + annees.map((a, i) => {
+      const x = gauche + i * colonne + (colonne - barre) / 2, m = x + barre / 2;
+      let cumul = 0, s = "";
+      for (const { nom, couleur } of labos) {
+        const v = a.projets.get(nom);
+        if (!v) continue;
+        const sommetBarre = y(cumul + v), haute = y(cumul) - sommetBarre;
+        s += forme(
+          "rect",
+          { x, y: sommetBarre, width: barre, height: haute, fill: couleur, stroke: "rgba(0,0,0,.25)", "stroke-width": 0.5 },
+          [`${nom} – ${a.annee} : `, v, v > 1 ? " projets" : " projet"]
+        );
+        if (titre && haute >= 24) s += texte(m, sommetBarre + haute / 2 + 7, v, { ...milieu, taille: Math.min(20, haute - 4), gras: true, fill: encre(couleur) });
+        cumul += v;
+      }
+      return s + texte(m, y(cumul) - taille * 0.35, a.total, { ...milieu, taille: taille * 1.1, gras: true, fill: "#262633" }) + texte(m, hauteur - bas + taille * 1.5, a.annee, { ...milieu, taille, fill: "#333" });
+    }).join("") + forme("line", { x1: gauche, x2: gauche + l, y1: y(0), y2: y(0), stroke: "#888" });
+  }
+  creerGraphique({
+    async charger() {
+      const [activite, laboratoires, equipes, reglages] = await Promise.all([lireTable("Activite_labo"), lireTable("Laboratoires"), lireSiPermis("Equipes"), lireReglages()]);
+      return parLabo(activite, laboratoires, equipes, (reglages.ordre_labos || "").split(",").map((n) => n.trim()).filter(Boolean));
+    },
+    dessiner,
+    ecran: { gauche: 44, droite: 8, haut: 18, bas: 34, taille: 12, barreMax: 60 },
+    image: { gauche: 90, droite: 330, haut: 90, bas: 70, taille: 20, barreMax: 90 },
+    titre: "Nombre de projets par année et par labo",
+    fichier: "projets-par-annee-et-par-labo.png",
+    apres: ({ labos }) => {
+      $("lg").innerHTML = [...labos].reverse().map(({ nom, couleur }) => `<div class="li"><span class="sw" style="background:${echapper(couleur)}"><\/span>${echapper(nom)}<\/div>`).join("");
+    }
+  });
+})();
+</script>
+</body></html>

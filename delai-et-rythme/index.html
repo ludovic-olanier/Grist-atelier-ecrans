@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Délai et rythme</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+.hd{padding:4px 150px 0 10px}.hd b{font-size:13px}.hd span{display:block;color:#667085;font-size:11px}
+#c{position:absolute;inset:44px 0 0 0}
+</style></head><body>
+<button id="png">⤓ Exporter en PNG</button>
+<div class="hd"><b>Délai pour une nouvelle demande et rythme de fabrication</b><span>À chaque fin de mois : pièces en attente ÷ pièces terminées par semaine (moyenne des 3 derniers mois)</span></div>
+<div id="c"></div>
+<script>
+(() => {
+  // src/commun/texte.js
+  var ENTITES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var echapper = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITES[c]);
+  var nombre = (v, decimales = 1) => v == null || v === "" || Number.isNaN(Number(v)) ? "–" : Number(v).toLocaleString("fr-FR", { maximumFractionDigits: decimales });
+
+  // src/commun/dates.js
+  function enSecondes(v) {
+    const s = v && typeof v.getTime === "function" ? v.getTime() / 1e3 : v;
+    return typeof s === "number" && Number.isFinite(s) ? s : null;
+  }
+
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne = { id };
+      for (const k of cles) ligne[k] = table[k][i];
+      return ligne;
+    });
+  }
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var lireSiPermis = (nom) => lireTable(nom).catch((e) => {
+    if (e.refus) return [];
+    throw e;
+  });
+  var lireReglages = async () => Object.fromEntries((await lireSiPermis("Reglages")).map((l) => [l.Cle, String(l.Valeur || "")]));
+  function regrouper(charger) {
+    let enCours = null, encore = false;
+    return function lancer() {
+      if (enCours) {
+        encore = true;
+        return enCours;
+      }
+      enCours = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours = null;
+        }
+      })();
+      return enCours;
+    };
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte2, duree, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte2);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree);
+  }
+  var message = (texte2, duree = 4500) => afficher(texte2, duree);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+  function ajouterStyle(css) {
+    const s = document.createElement("style");
+    s.textContent = css;
+    document.head.append(s);
+  }
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+  var HORS_FILE = ["Annulé", "CAO", "En attente"];
+  var quantite = (l) => typeof l.Quantite === "number" && l.Quantite > 0 ? l.Quantite : 1;
+  function enAttente(l, instant) {
+    const debut = enSecondes(l.Demande_le), fin = enSecondes(l.Termine_le);
+    if (HORS_FILE.includes(l.Statut) || debut === null || debut > instant) return false;
+    return l.Statut !== "Terminé" || fin !== null && fin > instant;
+  }
+
+  // src/graphiques/graphique.css
+  var graphique_default = 'html,body{margin:0;height:100%;background:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#262633;overflow:hidden}\n#png{position:absolute;top:4px;right:6px;z-index:5;border:1px solid #d9d9d9;border-radius:3px;background:#fff;padding:3px 9px;font-size:12px;cursor:pointer;font-family:inherit}\n#tip{position:fixed;display:none;pointer-events:none;background:#262633;color:#fff;padding:4px 8px;border-radius:4px;font-size:12px;white-space:nowrap;z-index:9}\n#ov{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:center;justify-content:center}\n#ov>div{background:#fff;padding:10px;border-radius:6px;max-width:95%;max-height:90%;overflow:auto;text-align:center}\n#ov img{max-width:min(100%,900px);max-height:70vh;border:1px solid #eee}\n#ov p{margin:8px 0 0}#ov a{color:#067647;font-weight:600}#ov button{border:0;background:none;color:#475467;cursor:pointer;text-decoration:underline;font:inherit}\n.bar:hover{opacity:.8}\n';
+
+  // src/graphiques/graphique.js
+  var ECRAN = { police: "inherit", zoom: 1, titre: "" };
+  var EXPORT = { largeur: 1600, hauteur: 900, police: "Arial, Helvetica, sans-serif", zoom: 3 };
+  function pasGraduation(max) {
+    const t = (max || 1) / 5, p = 10 ** Math.floor(Math.log10(t));
+    return [1, 2, 2.5, 5, 10].find((f) => f * p >= t) * p;
+  }
+  function texte(x, y, contenu, options = {}) {
+    const { taille, gras, ...autres } = options;
+    const attributs = { x, y, "font-size": taille, "font-weight": gras ? 700 : void 0, ...autres };
+    return `<text ${enAttributs(attributs)}>${echapper(contenu)}<\/text>`;
+  }
+  var enAttributs = (o) => Object.entries(o).filter(([, v]) => v !== void 0).map(([k, v]) => `${k}="${echapper(v)}"`).join(" ");
+  var forme = (nom, attributs, [avant, valeur = "", apres = ""] = []) => `<${nom} ${enAttributs({ ...attributs, ...avant ? { class: "bar", "data-avant": avant, "data-valeur": valeur, "data-apres": apres } : {} })}/>`;
+  function axe({ x1, x2, y, max, pas, taille, ecart = taille * 0.6, format = String }) {
+    let s = "";
+    for (let v = 0; v <= max + 1e-9; v += pas) s += forme("line", { x1, x2, y1: y(v), y2: y(v), stroke: "#e6e6e6" }) + texte(x1 - ecart, y(v) + taille * 0.35, format(v), { taille, "text-anchor": "end", fill: "#555" });
+    return s;
+  }
+  function brancherInfobulle() {
+    const bulle = document.createElement("div");
+    bulle.id = "tip";
+    document.body.append(bulle);
+    for (const type of ["mousemove", "mouseover", "click"]) document.addEventListener(type, (e) => {
+      const barre = e.target.closest?.(".bar");
+      if (!barre) {
+        if (type !== "click") bulle.style.display = "none";
+        return;
+      }
+      const { avant, valeur, apres } = barre.dataset, gras = document.createElement("b");
+      gras.textContent = valeur;
+      bulle.replaceChildren(avant, gras, apres);
+      bulle.style.display = "block";
+      const l = bulle.offsetWidth, x = e.clientX + 12 + l > innerWidth - 4 ? e.clientX - l - 12 : e.clientX + 12;
+      bulle.style.left = Math.max(4, x) + "px";
+      bulle.style.top = Math.max(4, e.clientY - 30) + "px";
+    });
+    document.addEventListener("mouseleave", () => {
+      bulle.style.display = "none";
+    });
+  }
+  function montrerImage(url, fichier) {
+    const voile = document.createElement("div");
+    voile.id = "ov";
+    voile.innerHTML = `<div><img alt=""><p><a>Télécharger le PNG<\/a> · ou clic droit sur l'image → « Copier l'image » · <button>Fermer<\/button><\/p><\/div>`;
+    voile.querySelector("img").src = url;
+    const lien = voile.querySelector("a");
+    lien.href = url;
+    lien.download = fichier;
+    voile.onclick = (e) => {
+      if (e.target === voile || e.target.tagName === "BUTTON") voile.remove();
+    };
+    document.body.append(voile);
+    lien.click();
+  }
+  function exporter(svg, fichier) {
+    const image = new Image();
+    image.onload = () => {
+      const toile = document.createElement("canvas"), g = toile.getContext("2d");
+      toile.width = EXPORT.largeur * EXPORT.zoom;
+      toile.height = EXPORT.hauteur * EXPORT.zoom;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(image, 0, 0, toile.width, toile.height);
+      montrerImage(toile.toDataURL("image/png"), fichier);
+    };
+    image.onerror = () => signaler(new Error("L'image n'a pas pu être créée."));
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+  function creerGraphique({ charger, dessiner: dessiner2, ecran, image, titre, fichier, apres }) {
+    let donnees = null;
+    const svg = (o) => `<svg xmlns="http://www.w3.org/2000/svg" width="${o.largeur * o.zoom}" height="${o.hauteur * o.zoom}" viewBox="0 0 ${o.largeur} ${o.hauteur}"
+    font-family="${o.police}" text-rendering="geometricPrecision"><rect width="${o.largeur}" height="${o.hauteur}" fill="#fff"/>${dessiner2(donnees, o)}<\/svg>`;
+    const tracer = () => {
+      if (!donnees) return;
+      $("c").innerHTML = svg({ ...ECRAN, ...ecran, largeur: $("c").clientWidth || 600, hauteur: $("c").clientHeight || 300 });
+      apres?.(donnees);
+    };
+    const recharger = regrouper(async () => {
+      try {
+        donnees = await charger();
+        tracer();
+      } catch (e) {
+        signaler(e);
+      }
+    });
+    ajouterStyle(graphique_default);
+    brancherInfobulle();
+    $("png").onclick = () => {
+      if (donnees) exporter(svg({ ...EXPORT, ...image, titre }), fichier);
+    };
+    addEventListener("resize", tracer);
+    grist.ready({ requiredAccess: "full" });
+    grist.onRecords(recharger);
+    recharger();
+  }
+
+  // src/widgets/delai-et-rythme/calcul.js
+  var MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+  var FENETRE = 84 * JOUR;
+  var arrondi = (v) => Math.round(v * 10) / 10;
+  function lirePeriode(texte2) {
+    const [debut, fin] = String(texte2 || "").split("/").map((j) => Date.parse(j.trim() + "T00:00:00Z") / 1e3);
+    return debut <= fin ? [debut, fin + JOUR] : null;
+  }
+  function moisFini(planning, fin, enCours, trou) {
+    const dansTrou = (s) => !!trou && s >= trou[0] && s < trou[1];
+    const d = new Date(fin * 1e3), debut = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) / 1e3;
+    const finies = planning.filter((l) => l.Statut === "Terminé" && typeof l.Termine_le === "number" && l.Termine_le <= fin);
+    const pieces = (lignes) => lignes.reduce((s, l) => s + quantite(l), 0);
+    let jours = 0;
+    for (let j = Math.floor(fin / JOUR) * JOUR - FENETRE + JOUR; j <= fin; j += JOUR) if (!dansTrou(j)) jours++;
+    const connu = jours >= 7, enFile = pieces(planning.filter((l) => enAttente(l, fin)));
+    const rythme = connu ? arrondi(pieces(finies.filter((l) => l.Termine_le > fin - FENETRE && !dansTrou(l.Termine_le))) / (jours / 7)) : 0;
+    return {
+      mois: `${MOIS[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}${enCours ? " *" : ""}`,
+      connu,
+      enFile,
+      rythme,
+      delai: rythme > 0 ? arrondi(enFile / rythme) : null,
+      // null : rien n'est sorti, délai impossible à estimer
+      sortiesParSemaine: arrondi(pieces(finies.filter((l) => l.Termine_le >= debut)) / ((fin - debut) / SEMAINE || 1))
+    };
+  }
+  function douzeMois(planning, maintenant = /* @__PURE__ */ new Date(), trou = null) {
+    const annee = maintenant.getUTCFullYear(), mois = maintenant.getUTCMonth();
+    return Array.from({ length: 12 }, (_, i) => 11 - i).map((k) => moisFini(planning, k ? Date.UTC(annee, mois - k + 1, 1) / 1e3 - 1 : maintenant.getTime() / 1e3, !k, trou));
+  }
+
+  // src/widgets/delai-et-rythme/main.js
+  var PLAFOND = 12;
+  var BLEU = "#1849A9";
+  function dessiner(mois, { largeur, hauteur, gauche, droite, haut, bas, taille, barreMax, titre }) {
+    const l = largeur - gauche - droite, entre = taille * 2.2, utile = hauteur - haut - bas - entre, h1 = utile * 0.6, h2 = utile * 0.4;
+    const haut2 = haut + h1 + entre, y1 = (v) => haut + h1 - v / PLAFOND * h1, milieu = { "text-anchor": "middle" };
+    const max = Math.max(1, ...mois.map((m) => m.sortiesParSemaine)), pas = pasGraduation(max), sommet = Math.ceil(max * 1.2 / pas) * pas;
+    const y2 = (v) => haut2 + h2 - v / sommet * h2, colonne = l / mois.length, barre = Math.min(colonne * 0.6, barreMax);
+    const x = (i) => gauche + i * colonne + colonne / 2, hauteurDelai = (m) => y1(m.delai === null ? PLAFOND : Math.min(m.delai, PLAFOND));
+    const reperes = { x1: gauche, x2: gauche + l, taille, ecart: taille * 0.5, format: nombre };
+    let trace = "", suite = false;
+    mois.forEach((m, i) => {
+      if (m.connu) trace += `${suite ? "L" : "M"}${x(i)} ${hauteurDelai(m)}`;
+      suite = m.connu;
+    });
+    const points = mois.map((m, i) => {
+      if (!m.connu) return texte(x(i), y1(0) - taille * 0.6, "n.d.", {
+        ...milieu,
+        taille,
+        fill: "#999",
+        class: "bar",
+        "data-avant": `${m.mois} : `,
+        "data-valeur": "non disponible",
+        "data-apres": " (dates de fin non saisies)"
+      });
+      const delai = m.delai === null ? "∞" : m.delai > PLAFOND ? `> ${PLAFOND}` : nombre(m.delai);
+      return forme("circle", { cx: x(i), cy: hauteurDelai(m), r: taille * 0.38, fill: BLEU }, [
+        `${m.mois} : délai `,
+        `${delai} sem.`,
+        ` (${m.enFile} pièces en attente ÷ ${nombre(m.rythme)} terminées/sem. sur 12 semaines)`
+      ]) + texte(x(i), hauteurDelai(m) - taille * 0.7, delai, { ...milieu, taille, gras: true, fill: BLEU, stroke: "#fff", "stroke-width": taille / 4, "paint-order": "stroke" });
+    }).join("");
+    const barres = mois.map((m, i) => {
+      const v = m.sortiesParSemaine;
+      return forme("rect", { x: x(i) - barre / 2, y: y2(v), width: barre, height: y2(0) - y2(v), fill: "#47B881" }, [`${m.mois} : `, nombre(v), " pièces terminées par semaine"]) + texte(x(i), y2(v) - taille * 0.35, nombre(v), { ...milieu, taille: taille * 0.95, fill: "#262633" }) + (colonne >= taille * 3.8 || i % 2 ? texte(x(i), hauteur - bas + taille * 1.4, m.mois, { ...milieu, taille, fill: "#333" }) : "");
+    }).join("");
+    return (titre ? texte(gauche + l / 2, haut * 0.5, titre, { ...milieu, taille: taille * 1.5, gras: true, fill: "#262633" }) : "") + axe({ ...reperes, y: y1, max: PLAFOND, pas: 2 }) + texte(gauche, haut - taille * 0.6, "Délai pour une nouvelle demande (semaines)", { taille, gras: true, fill: BLEU }) + forme("path", { d: trace, fill: "none", stroke: BLEU, "stroke-width": taille / 5 }) + points + forme("line", { x1: gauche, x2: gauche + l, y1: y1(0), y2: y1(0), stroke: "#888" }) + texte(gauche, haut2 - taille * 0.6, "Pièces terminées par semaine (dans le mois)", { taille, gras: true, fill: "#067647" }) + axe({ ...reperes, y: y2, max: sommet, pas }) + barres + forme("line", { x1: gauche, x2: gauche + l, y1: y2(0), y2: y2(0), stroke: "#888" });
+  }
+  creerGraphique({
+    async charger() {
+      const [planning, reglages] = await Promise.all([lireTable("Planning"), lireReglages()]);
+      return douzeMois(planning, /* @__PURE__ */ new Date(), lirePeriode(reglages.periode_sans_dates_de_fin));
+    },
+    dessiner,
+    ecran: { gauche: 36, droite: 10, haut: 20, bas: 22, taille: 11, barreMax: 50 },
+    image: { gauche: 90, droite: 40, haut: 130, bas: 60, taille: 20, barreMax: 110 },
+    titre: "Délai pour une nouvelle demande et rythme de fabrication",
+    fichier: "delai-et-rythme.png"
+  });
+})();
+</script>
+</body></html>

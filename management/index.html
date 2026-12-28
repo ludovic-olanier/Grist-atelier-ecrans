@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Management</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+</head><body><div id="wrap">
+<h1><span>To do list – Management</span><label><input type="checkbox" id="cache"> masquer les tâches faites</label><input id="np" placeholder="＋ personne, puis Entrée"></h1>
+<div id="grid"></div>
+</div><script>
+(() => {
+  // src/commun/texte.js
+  var ENTITES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  var echapper = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ENTITES[c]);
+
+  // src/commun/dates.js
+  var FORMATS = {
+    court: { day: "2-digit", month: "2-digit", year: "2-digit" },
+    normal: { day: "2-digit", month: "2-digit", year: "numeric" },
+    long: { day: "numeric", month: "long", year: "numeric" }
+  };
+  function enSecondes(v) {
+    const s = v && typeof v.getTime === "function" ? v.getTime() / 1e3 : v;
+    return typeof s === "number" && Number.isFinite(s) ? s : null;
+  }
+  function formaterDate(v, format = "normal") {
+    const s = enSecondes(v);
+    return s === null ? "" : new Date(s * 1e3).toLocaleDateString("fr-FR", { timeZone: "UTC", ...FORMATS[format] });
+  }
+  function aujourdhui(maintenant = /* @__PURE__ */ new Date()) {
+    return Date.UTC(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate()) / 1e3;
+  }
+
+  // src/commun/donnees.js
+  var ErreurGrist = class extends Error {
+    constructor(message2, { refus = false, cause } = {}) {
+      super(message2, { cause });
+      this.name = "ErreurGrist";
+      this.refus = refus;
+    }
+  };
+  function traduire(e) {
+    const brut = String(e?.message || e);
+    const refus = e?.code === "ACL_DENY" || /access rules|access denied|blocked by|permission/i.test(brut);
+    return new ErreurGrist(refus ? "Vous n'avez pas les droits pour cette action." : "Erreur Grist : " + brut, { refus, cause: e });
+  }
+  function enLignes(table) {
+    const cles = Object.keys(table).filter((k) => k !== "id");
+    return table.id.map((id, i) => {
+      const ligne = { id };
+      for (const k of cles) ligne[k] = table[k][i];
+      return ligne;
+    });
+  }
+  var parOrdre = (a, b) => (a.manualSort || 0) - (b.manualSort || 0) || a.id - b.id;
+  async function lireTable(nom) {
+    try {
+      return enLignes(await grist.docApi.fetchTable(nom)).sort(parOrdre);
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  async function modifier(actions) {
+    try {
+      return (await grist.docApi.applyUserActions(actions))?.retValues ?? [];
+    } catch (e) {
+      throw traduire(e);
+    }
+  }
+  var ajouter = async (table, champs) => (await modifier([["AddRecord", table, null, champs]]))[0];
+  var mettreAJour = (table, id, champs) => modifier([["UpdateRecord", table, id, champs]]);
+  var colonnesConnues = /* @__PURE__ */ new Map();
+  async function colonnesDonnees(table) {
+    if (!colonnesConnues.has(table)) {
+      const [tables, colonnes] = await Promise.all([lireTable("_grist_Tables"), lireTable("_grist_Tables_column")]);
+      const parent2 = tables.find((t) => t.tableId === table)?.id;
+      colonnesConnues.set(table, colonnes.filter((c) => c.parentId === parent2 && !c.isFormula && !c.colId.startsWith("gristHelper_")).map((c) => c.colId));
+    }
+    return colonnesConnues.get(table);
+  }
+  var champsRestaurables = (ligne, colonnes) => Object.fromEntries(colonnes.filter((c) => c in ligne).map((c) => [c, ligne[c]]));
+  async function supprimer(table, id) {
+    const ligne = (await lireTable(table)).find((l) => l.id === id);
+    if (!ligne) throw new ErreurGrist("Cette ligne n'existe plus.");
+    const champs = champsRestaurables(ligne, await colonnesDonnees(table));
+    await modifier([["RemoveRecord", table, id]]);
+    return () => modifier([["AddRecord", table, id, champs]]);
+  }
+  function regrouper(charger) {
+    let enCours = null, encore = false;
+    return function lancer() {
+      if (enCours) {
+        encore = true;
+        return enCours;
+      }
+      enCours = (async () => {
+        try {
+          do {
+            encore = false;
+            await charger();
+          } while (encore);
+        } finally {
+          enCours = null;
+        }
+      })();
+      return enCours;
+    };
+  }
+
+  // src/commun/interface.js
+  var $ = (id) => document.getElementById(id);
+  var STYLE = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#1d2433;color:#fff;padding:8px 14px;border-radius:8px;font:13px -apple-system,Segoe UI,sans-serif;z-index:999;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+  var STYLE_BOUTON = "background:#fff;color:#1d2433;border:0;border-radius:5px;padding:4px 10px;cursor:pointer;font-weight:600;font-size:13px";
+  var bandeau = null;
+  var minuterie = 0;
+  function afficher(texte, duree, bouton) {
+    bandeau?.remove();
+    clearTimeout(minuterie);
+    bandeau = document.createElement("div");
+    bandeau.setAttribute("role", "status");
+    bandeau.style.cssText = STYLE;
+    bandeau.append(texte);
+    if (bouton) bandeau.append(bouton);
+    document.body.append(bandeau);
+    minuterie = setTimeout(() => bandeau.remove(), duree);
+  }
+  var message = (texte, duree = 4500) => afficher(texte, duree);
+  function signaler(e) {
+    console.error(e);
+    message(e?.message || String(e), 8e3);
+  }
+  function proposerAnnulation(texte, annuler, duree = 12e3) {
+    const b = document.createElement("button");
+    b.textContent = "↶ Annuler";
+    b.style.cssText = STYLE_BOUTON;
+    b.onclick = async () => {
+      bandeau.remove();
+      try {
+        await annuler();
+      } catch (e) {
+        signaler(e);
+      }
+    };
+    afficher(texte, duree, b);
+  }
+  var preferences = {
+    lire(cle, defaut = null) {
+      try {
+        const v = localStorage.getItem(cle);
+        return v === null ? defaut : JSON.parse(v);
+      } catch {
+        return defaut;
+      }
+    },
+    ecrire(cle, valeur) {
+      try {
+        localStorage.setItem(cle, JSON.stringify(valeur));
+      } catch {
+      }
+    }
+  };
+  function ajouterStyle(css) {
+    const s = document.createElement("style");
+    s.textContent = css;
+    document.head.append(s);
+  }
+  var texteDe = (el) => el.textContent.replace(/\s+/g, " ").trim();
+  function apresClic(afficher2) {
+    let appuye = false, demande = false;
+    document.addEventListener("pointerdown", () => {
+      appuye = true;
+    }, true);
+    for (const type of ["pointerup", "pointercancel", "dragend"]) document.addEventListener(type, () => setTimeout(() => {
+      appuye = false;
+      if (demande) {
+        demande = false;
+        afficher2();
+      }
+    }, 0), true);
+    return () => {
+      if (appuye) demande = true;
+      else afficher2();
+    };
+  }
+
+  // src/commun/atelier.js
+  var JOUR = 86400;
+  var SEMAINE = 7 * JOUR;
+
+  // src/tableau/ordre.js
+  function replacer(voisines, tache, position) {
+    const suite = [...voisines];
+    suite.splice(position, 0, tache);
+    return { ids: suite.map((t) => t.id), manualSort: suite.map((t) => t.manualSort).sort((a, b) => a - b) };
+  }
+
+  // src/tableau/tableau.css
+  var tableau_default = "*{box-sizing:border-box}\nhtml,body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#1d2433;font-size:14px}\n#wrap{padding:14px 16px 30px}\nh1{font-size:20px;margin:0 0 4px;display:flex;align-items:center;gap:12px}\nh1 label{font-size:12.5px;font-weight:400;color:#667085;display:flex;align-items:center;gap:4px;cursor:pointer}\n#grid{display:grid;grid-template-columns:1fr 1fr;border:1px solid #c9cfd8;border-radius:6px;overflow:hidden;margin-top:10px}\n.box{border-right:1px solid #c9cfd8;border-bottom:1px solid #c9cfd8;min-height:120px;display:flex;flex-direction:column}\n.box:nth-child(2n){border-right:0}\n.hd{padding:9px 12px 7px;font-weight:700;font-size:14.5px}\n.sub{font-weight:400;font-size:12.5px;color:#475467;margin-top:2px}\nul{list-style:none;margin:0;padding:4px 6px;flex:1}\nli{display:flex;align-items:flex-start;gap:6px;padding:3px 4px;border-radius:5px}\nli:hover{background:#f5f7fa}\nli .h{cursor:grab;color:#b4bcc8;user-select:none;padding-top:1px;font-size:13px}\nli input{margin-top:3px;cursor:pointer}\nli .t{flex:1;outline:none;line-height:1.4;padding:0 2px;border-radius:3px;word-break:break-word}\nli .t:focus{background:#fff;box-shadow:0 0 0 2px #84adff}\nli.fait .t{text-decoration:line-through;color:#98a2b3}\nli .x{visibility:hidden;border:0;background:none;color:#b42318;cursor:pointer;font-size:13px;padding:0 4px}\nli:hover .x,li .x:focus{visibility:visible}\nli .dt{color:#98a2b3;font-size:11.5px;white-space:nowrap;padding-top:2px}\nli.avant{box-shadow:0 -2px 0 #1570ef}li.apres{box-shadow:0 2px 0 #1570ef}\n.add{border:0;border-top:1px dashed #e4e7ec;padding:7px 12px;font-size:13.5px;width:100%;outline:none;background:transparent}\n.add::placeholder{color:#98a2b3}\n.box.over{outline:2px dashed #1570ef;outline-offset:-3px}\n.hb{cursor:grab;color:#98a2b3;margin-right:6px;user-select:none;font-weight:400}\n.nm{outline:none;border-radius:3px;padding:0 3px;cursor:text}\n.nm:hover{background:rgba(255,255,255,.7)}\n.nm:focus{background:#fff;box-shadow:0 0 0 2px #84adff}\n.xm{float:right;border:0;background:none;color:#98a2b3;cursor:pointer;font-size:12.5px;border-radius:4px;padding:1px 5px}\n.xm:hover{color:#b42318}\n.okd{flex:none;font-size:10.5px;color:#067647;background:#dcfae6;border-radius:9px;padding:1px 7px;margin-left:4px;white-space:nowrap;align-self:center}\n#np{font-size:13px;padding:5px 9px;border:1px solid #d0d5dd;border-radius:6px;font-weight:400;width:230px}\n@media (max-width:600px){#grid{grid-template-columns:1fr}.box{border-right:0}h1{flex-wrap:wrap}}\n";
+
+  // src/tableau/tableau.js
+  function creerTableau({ table, colonne, lireCases, dateFin }) {
+    let taches = [], cases = [], glissee2 = null, enRendu = false;
+    const caseDe = (t) => t[colonne] || "";
+    const dansCase = (cle) => taches.filter((t) => caseDe(t) === cle).sort((a, b) => !!a.Fait - !!b.Fait || parOrdre(a, b));
+    const tacheDe = (el) => taches.find((t) => t.id === Number(el.closest("li")?.dataset.id));
+    function dateHtml(t) {
+      const ajout = formaterDate(t.Ajoute_le, "court"), fin = t.Fait && dateFin ? formaterDate(t[dateFin], "court") : "";
+      return fin ? `<span class="okd" title="Cochée le ${fin} (ajoutée le ${ajout})">fait le ${fin}<\/span>` : `<span class="dt" title="Ajoutée le">${ajout}<\/span>`;
+    }
+    const ligneHtml = (t) => `<li class="${t.Fait ? "fait" : ""}" data-id="${t.id}">
+    <span class="h" draggable="true" title="Glisser pour déplacer ou réordonner">⠿<\/span><input type="checkbox" ${t.Fait ? "checked" : ""}>
+    <span class="t" contenteditable="true" spellcheck="true">${echapper(t.Tache)}<\/span>
+    ${dateHtml(t)}<button class="x" title="Supprimer">✕<\/button><\/li>`;
+    function caseHtml(c) {
+      const visibles = dansCase(c.cle).filter((t) => !(t.Fait && $("cache").checked));
+      return `<div class="box" data-c="${echapper(c.cle)}"><div class="hd" style="background:${c.couleur}">${c.enTete || echapper(c.titre)}
+      ${c.sub ? `<div class="sub">${echapper(c.sub)}<\/div>` : ""}<\/div><ul>${visibles.map(ligneHtml).join("")}<\/ul>
+      ${c.cle ? `<input class="add" placeholder="＋ ajouter une tâche">` : ""}<\/div>`;
+    }
+    const afficher2 = apresClic(() => {
+      const actif = document.activeElement;
+      if (actif?.isContentEditable) return;
+      const saisies = new Map([...document.querySelectorAll(".add")].map((i) => [i.parentNode.dataset.c, i.value]));
+      const focus = actif?.classList.contains("add") ? actif.parentNode.dataset.c : null;
+      const connues = cases.map((c) => c.cle);
+      const autres = [...new Set(taches.map(caseDe))].filter((cle) => !connues.includes(cle)).map((cle) => ({ cle, titre: cle || "Sans case", couleur: "#f2f4f7" }));
+      enRendu = true;
+      $("grid").innerHTML = [...cases, ...autres].map(caseHtml).join("");
+      for (const i of document.querySelectorAll(".add")) {
+        i.value = saisies.get(i.parentNode.dataset.c) || "";
+        if (focus === i.parentNode.dataset.c) i.focus();
+      }
+      enRendu = false;
+    });
+    const recharger = regrouper(async () => {
+      try {
+        [cases, taches] = await Promise.all([lireCases(), lireTable(table)]);
+        afficher2();
+      } catch (e) {
+        signaler(e);
+      }
+    });
+    async function agir(action) {
+      try {
+        await action();
+      } catch (e) {
+        signaler(e);
+      }
+      await recharger();
+    }
+    const supprimerAnnulable = (nomTable, id, texte) => agir(async () => {
+      const remettre = await supprimer(nomTable, id);
+      proposerAnnulation(texte, async () => {
+        await remettre();
+        await recharger();
+      });
+    });
+    async function ajouterDepuis(champ) {
+      const texte = champ.value.trim(), cle = champ.parentNode.dataset.c;
+      if (!texte) return;
+      champ.value = "";
+      try {
+        await ajouter(table, { Tache: texte, Fait: false, Ajoute_le: aujourdhui(), [colonne]: cle });
+      } catch (e) {
+        signaler(e);
+        const c = [...document.querySelectorAll(".add")].find((i) => i.parentNode.dataset.c === cle);
+        if (c && !c.value) c.value = texte;
+        return;
+      }
+      await recharger();
+    }
+    document.addEventListener("change", (e) => {
+      if (e.target.id === "cache") {
+        preferences.ecrire("cache_" + table, e.target.checked);
+        afficher2();
+        return;
+      }
+      const t = e.target.type === "checkbox" && tacheDe(e.target), Fait = e.target.checked;
+      if (t) agir(() => mettreAJour(table, t.id, dateFin ? { Fait, [dateFin]: Fait ? aujourdhui() : null } : { Fait }));
+    });
+    document.addEventListener("click", (e) => {
+      const t = e.target.classList.contains("x") && tacheDe(e.target);
+      if (t) supprimerAnnulable(table, t.id, "Tâche supprimée");
+    });
+    document.addEventListener("focusout", (e) => {
+      if (enRendu) return;
+      if (e.target.classList.contains("add")) ajouterDepuis(e.target);
+      if (e.target.classList.contains("t")) {
+        const t = tacheDe(e.target), texte = texteDe(e.target);
+        if (t && texte !== (t.Tache || "")) agir(() => mettreAJour(table, t.id, { Tache: texte }));
+        else setTimeout(afficher2, 0);
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      const c = e.target.classList;
+      if (c.contains("add") && e.key === "Enter") ajouterDepuis(e.target);
+      if (c.contains("t") && (e.key === "Enter" || e.key === "Escape")) {
+        e.preventDefault();
+        if (e.key === "Escape") e.target.textContent = tacheDe(e.target)?.Tache || "";
+        e.target.blur();
+      }
+    });
+    const nettoyer2 = () => document.querySelectorAll(".over,.avant,.apres").forEach((x) => x.classList.remove("over", "avant", "apres"));
+    const sousLaMoitie = (li, e) => {
+      const r = li.getBoundingClientRect();
+      return e.clientY > r.top + r.height / 2;
+    };
+    document.addEventListener("dragstart", (e) => {
+      glissee2 = e.target.classList?.contains("h") ? tacheDe(e.target) : null;
+      if (!glissee2) return;
+      e.dataTransfer.setData("text/plain", String(glissee2.id));
+      e.dataTransfer.effectAllowed = "move";
+    });
+    document.addEventListener("dragover", (e) => {
+      const box = glissee2 && e.target.closest?.(".box");
+      if (!box) return;
+      e.preventDefault();
+      nettoyer2();
+      box.classList.add("over");
+      const li = e.target.closest("li");
+      if (li && Number(li.dataset.id) !== glissee2.id) li.classList.add(sousLaMoitie(li, e) ? "apres" : "avant");
+    });
+    document.addEventListener("drop", (e) => {
+      const box = glissee2 && e.target.closest?.(".box"), tache = glissee2;
+      if (!tache) return;
+      nettoyer2();
+      glissee2 = null;
+      if (!box) return;
+      e.preventDefault();
+      const cle = box.dataset.c, voisines = dansCase(cle).filter((t) => t.id !== tache.id), li = e.target.closest("li");
+      const cible = li ? voisines.findIndex((t) => t.id === Number(li.dataset.id)) : -1;
+      if (cible < 0 && caseDe(tache) === cle) return;
+      const { ids, manualSort } = replacer(voisines, tache, cible < 0 ? voisines.length : cible + (sousLaMoitie(li, e) ? 1 : 0));
+      agir(() => modifier([["BulkUpdateRecord", table, ids, { manualSort, [colonne]: ids.map(() => cle) }]]));
+    });
+    document.addEventListener("dragend", () => {
+      if (glissee2) nettoyer2();
+      glissee2 = null;
+    });
+    ajouterStyle(tableau_default);
+    $("cache").checked = !!preferences.lire("cache_" + table);
+    grist.ready({ requiredAccess: "full" });
+    grist.onRecords(recharger);
+    recharger();
+    return { afficher: afficher2, agir, recharger, supprimerAnnulable, cases: () => cases, tachesDe: dansCase };
+  }
+
+  // src/widgets/management/main.js
+  var MEMBRES = "Membres_management";
+  var enTete = (m) => `<button class="xm" data-m="${m.id}" title="Retirer cette personne">✕<\/button>
+  <span class="hb" draggable="true" data-m="${m.id}" title="Glisser sur une autre case pour échanger leurs places">⠿<\/span>
+  <span class="nm" contenteditable="true" spellcheck="false" data-m="${m.id}" title="Cliquer pour renommer">${echapper(m.nom)}<\/span>`;
+  var tableau = creerTableau({
+    table: "Management",
+    colonne: "Personne",
+    dateFin: "Fait_le",
+    async lireCases() {
+      const membres = (await lireTable(MEMBRES)).map((l) => ({ id: l.id, nom: String(l.Nom || "").trim() })).filter((m) => m.nom);
+      return membres.map((m) => ({ cle: m.nom, membre: m.id, couleur: "#EEF4FF", enTete: enTete(m) }));
+    }
+  });
+  var caseDuMembre = (id) => tableau.cases().find((c) => c.membre === id);
+  function dejaPris(nom, saufMembre) {
+    const pris = tableau.cases().some((c) => c.membre !== saufMembre && c.cle.toLowerCase() === nom.toLowerCase());
+    if (pris) message(`« ${nom} » a déjà une case.`);
+    return pris;
+  }
+  $("np").addEventListener("keydown", (e) => {
+    const nom = e.target.value.trim();
+    if (e.key !== "Enter" || !nom || dejaPris(nom)) return;
+    e.target.value = "";
+    tableau.agir(async () => {
+      var _a;
+      try {
+        await ajouter(MEMBRES, { Nom: nom });
+      } catch (erreur) {
+        (_a = $("np")).value || (_a.value = nom);
+        throw erreur;
+      }
+    });
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target.classList.contains("xm")) tableau.supprimerAnnulable(MEMBRES, Number(e.target.dataset.m), "Personne retirée");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!e.target.classList.contains("nm") || e.key !== "Enter" && e.key !== "Escape") return;
+    e.preventDefault();
+    if (e.key === "Escape") e.target.textContent = caseDuMembre(Number(e.target.dataset.m))?.cle || "";
+    e.target.blur();
+  });
+  document.addEventListener("focusout", (e) => {
+    if (!e.target.classList.contains("nm")) return;
+    const id = Number(e.target.dataset.m), c = caseDuMembre(id), nom = texteDe(e.target);
+    if (!c || !nom || nom === c.cle || dejaPris(nom, id)) {
+      setTimeout(tableau.afficher, 0);
+      return;
+    }
+    const ids = tableau.tachesDe(c.cle).map((t) => t.id), actions = [["UpdateRecord", MEMBRES, id, { Nom: nom }]];
+    if (ids.length) actions.push(["BulkUpdateRecord", "Management", ids, { Personne: ids.map(() => nom) }]);
+    tableau.agir(() => modifier(actions));
+  });
+  var glissee = null;
+  var nettoyer = () => document.querySelectorAll(".box.over").forEach((b) => b.classList.remove("over"));
+  var membreSous = (e) => Number(e.target.closest?.(".box")?.querySelector(".hb")?.dataset.m) || null;
+  document.addEventListener("dragstart", (e) => {
+    if (!e.target.classList?.contains("hb")) return;
+    glissee = Number(e.target.dataset.m);
+    e.dataTransfer.setData("text/plain", "case");
+    e.dataTransfer.effectAllowed = "move";
+  });
+  document.addEventListener("dragover", (e) => {
+    const cible = glissee && membreSous(e);
+    if (!cible) return;
+    e.preventDefault();
+    nettoyer();
+    if (cible !== glissee) e.target.closest(".box").classList.add("over");
+  });
+  document.addEventListener("drop", (e) => {
+    const source = glissee, cible = glissee && membreSous(e);
+    if (!source) return;
+    e.preventDefault();
+    nettoyer();
+    glissee = null;
+    if (!cible || cible === source) return;
+    const ids = tableau.cases().map((c) => c.membre).map((id) => id === source ? cible : id === cible ? source : id);
+    tableau.agir(() => modifier([["BulkUpdateRecord", MEMBRES, ids, { manualSort: ids.map((_, i) => i + 1) }]]));
+  });
+  document.addEventListener("dragend", () => {
+    glissee = null;
+    nettoyer();
+  });
+})();
+</script>
+</body></html>
